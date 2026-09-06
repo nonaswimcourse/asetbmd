@@ -190,6 +190,14 @@ body.no-scroll { overflow: hidden; }
 .search-input:focus {
   outline: none; border-color: var(--brand-blue); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
 }
+.filter-select {
+  padding: 0.6rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 130px;
+  font-size: 0.88rem; font-family: inherit; transition: border-color 0.15s, box-shadow 0.15s; background: var(--surface);
+  color: var(--text); cursor: pointer;
+}
+.filter-select:focus {
+  outline: none; border-color: var(--brand-blue); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+}
 
 button, .file-label {
   cursor: pointer; font-size: 0.85rem; border-radius: var(--radius-sm); padding: 0.6rem 1rem; border: none;
@@ -410,6 +418,7 @@ tbody tr:hover { background: #f9fafb; }
   .table-header { gap: 0.8rem; }
   .toolbar { width: 100%; }
   .search-input { flex: 1 1 100%; }
+  .filter-select { flex: 1 1 100%; }
 }
 
 @media (max-width: 480px) {
