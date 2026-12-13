@@ -1004,6 +1004,7 @@ function openFormModal(record, opts = {}) {
       input = document.createElement("input");
       input.type = f.type === "number" ? "number" : f.type === "date" ? "date" : "text";
     }
+    if (f.allowCustom) setupCustomSelect(input, f, record[f.key]);
     input.name = f.key;
     input.value = f.type === "currency" ? formatRupiah(record[f.key]) : record[f.key] ?? "";
     if (f.required) input.required = true;
@@ -2446,3 +2447,33 @@ document.addEventListener("keydown", (e) => {
   if (stikerReviewModalOverlay?.style.display !== "none") closeStikerReviewModal();
   if (stikerColorModalOverlay?.style.display !== "none") closeStikerColorModal();
 });
+
+// ---------- pilihan yang bisa ditambah manual (mis. Jenis Buku) ----------
+function setupCustomSelect(select, f, current) {
+  const NEW = "__tambah__";
+  const addNew = new Option("➕ Tambah manual…", NEW);
+  select.appendChild(addNew);
+  const addOption = (value) => {
+    if (value && !Array.from(select.options).some((o) => o.value === value)) {
+      select.insertBefore(new Option(value, value), addNew);
+    }
+  };
+  addOption(current); // nilai tersimpan yang tidak ada di daftar tetap muncul
+
+  // jenis yang pernah ditambahkan (sudah tersimpan di data) ikut jadi pilihan
+  supabase.from(currentSchema().table).select(f.key).then(({ data }) => {
+    (data || []).forEach((r) => addOption(r[f.key]));
+  });
+
+  let previous = current || "";
+  select.addEventListener("change", () => {
+    if (select.value !== NEW) {
+      previous = select.value;
+      return;
+    }
+    const value = (window.prompt(`Tulis ${f.label} baru:`) || "").trim();
+    addOption(value);
+    select.value = value || previous;
+    previous = select.value;
+  });
+}

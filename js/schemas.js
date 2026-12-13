@@ -193,7 +193,7 @@ export const KIB_SCHEMAS = {
     fields: [
       ...baseIdentity,
       { key: "jenis_koleksi", label: "Jenis Koleksi", type: "select", options: JENIS_KOLEKSI_E_OPTIONS, required: true },
-      { key: "jenis_buku", label: "Jenis Buku", type: "select", options: JENIS_BUKU_OPTIONS },
+      { key: "jenis_buku", label: "Jenis Buku", type: "select", options: JENIS_BUKU_OPTIONS, allowCustom: true },
       { key: "judul_buku", label: "Judul Buku", type: "text" },
       { key: "foto_url", label: "Foto Buku", type: "image" },
       { key: "pengarang", label: "Pengarang / Penulis", type: "text" },
