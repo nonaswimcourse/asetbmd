@@ -487,51 +487,6 @@ tbody tr:hover { background: #f9fafb; }
   font-family: Arial, Helvetica, sans-serif; overflow: hidden;
   box-shadow: var(--shadow-md);
 }
-.stiker-row { display: flex; border-bottom: 1px solid var(--stiker-text, rgba(15, 47, 122, 0.18)); }
-.stiker-row:last-child { border-bottom: none; }
-.stiker-head {
-  position: relative; padding: 6px 4px;
-  background: transparent;
-  border-bottom: none;
-}
-.stiker-logo-cell, .stiker-logo-cell-right {
-  position: absolute; top: 0; bottom: 0; width: 46px; box-sizing: border-box;
-  display: flex; align-items: center; justify-content: center; padding: 3px;
-}
-.stiker-logo-cell { left: 0; border-right: 1px solid var(--stiker-text, rgba(15, 47, 122, 0.18)); }
-.stiker-logo-cell-right { right: 0; border-left: 1px solid var(--stiker-text, rgba(15, 47, 122, 0.18)); }
-.stiker-logo-cell img, .stiker-logo-cell-right img {
-  width: 38px; height: 38px; object-fit: contain; background: #fff; border-radius: 50%;
-  padding: 2px; box-shadow: 0 1px 4px rgba(0,0,0,0.25);
-}
-/* Padding kiri-kanan disamakan (selebar sel logo kiri + logo kanan) supaya
-   judul benar-benar center di TENGAH KARTU — sejajar dengan baris Nomor
-   Lokasi & Judul Buku di bawahnya yang juga full-width center — bukan cuma
-   center di ruang kosong di antara kedua logo. */
-.stiker-title-cell {
-  width: 100%; box-sizing: border-box; padding: 0 46px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-}
-.stiker-title-cell div {
-  text-align: center; font-weight: 700; font-size: 0.76rem; line-height: 1.35;
-  text-transform: uppercase; color: var(--stiker-text, var(--brand-navy));
-}
-/* "Barang Milik Daerah" & "Pemerintah Kabupaten Brebes" adalah teks tetap
-   (bukan data dinamis) — dipaksa satu baris karena lebar kartu di atas
-   sudah dihitung supaya cukup. Baris unit/sekolah TIDAK dipaksa nowrap
-   karena namanya dinamis (bisa lebih panjang dari sekolah lain), supaya
-   tetap membungkus rapi daripada terpotong kalau kepanjangan. */
-.stiker-title-fixed { white-space: nowrap; }
-.stiker-line { padding: 5px 8px; font-size: 0.8rem; font-weight: 700; text-align: center; color: var(--stiker-text, var(--brand-navy)); }
-.stiker-line-small { font-size: 0.72rem; font-weight: 500; color: var(--stiker-text, #334155); }
-.stiker-row:nth-child(2) .stiker-line { background: transparent; }
-.stiker-row:nth-child(4) .stiker-line { background: transparent; }
-.stiker-bottom-row { display: flex; background: transparent; }
-.stiker-bottom-cell {
-  flex: 1; padding: 6px 4px; text-align: center; font-weight: 700; font-size: 0.85rem;
-  border-right: 1px solid var(--stiker-text, rgba(15, 47, 122, 0.18)); color: var(--stiker-text, var(--brand-navy));
-}
-.stiker-bottom-cell:last-child { border-right: none; }
 .stiker-empty-hint {
   padding: 1.4rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;
 }
@@ -668,8 +623,19 @@ button:disabled { opacity: .58; cursor: not-allowed !important; }
   .bar-row { grid-template-columns:105px 1fr 42px; gap:.45rem; }
 }
 
-/* QR code buku pada pratinjau stiker */
-.stiker-body { display: flex; }
-.stiker-body-info { flex: 1; min-width: 0; }
-.stiker-qr { display: flex; align-items: center; padding: 4px; border-left: 1px solid var(--stiker-text, rgba(15, 47, 122, 0.18)); }
-.stiker-qr img { width: 88px; height: 88px; background: #fff; }
+/* Isi stiker (desain modern) */
+.stk-head { display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+  background: var(--stiker-text, #0f2f7a); color: var(--stiker-bg-top, #fff); }
+.stk-head img { width: 38px; height: 38px; object-fit: contain; background: #fff; border-radius: 50%; padding: 2px; }
+.stk-head div { flex: 1; display: flex; flex-direction: column; text-align: center; line-height: 1.35; }
+.stk-head b { font-size: 0.85rem; text-transform: uppercase; }
+.stk-head span { font-size: 0.62rem; }
+.stk-body { display: flex; color: var(--stiker-text, #0f2f7a); text-align: left; }
+.stk-info { flex: 1; min-width: 0; padding: 7px 10px; display: flex; flex-direction: column; gap: 5px; }
+.stk-info small { display: block; font-size: 0.6rem; opacity: 0.75; }
+.stk-info b { font-size: 0.8rem; overflow-wrap: anywhere; }
+.stk-name { font-size: 0.8rem; font-weight: 700; line-height: 1.25; }
+.stk-foot { display: flex; gap: 12px; padding-top: 5px; border-top: 1px solid var(--stiker-text, #0f2f7a); }
+.stk-qr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 8px 8px 0; }
+.stk-qr img { width: 88px; height: 88px; background: #fff; border-radius: 6px; }
+.stk-qr small { font-size: 0.6rem; font-weight: 700; }
