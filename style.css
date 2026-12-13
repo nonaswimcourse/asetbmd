@@ -667,3 +667,9 @@ button:disabled { opacity: .58; cursor: not-allowed !important; }
   .dashboard-hero h2{font-size:1.3rem}.quick-actions{grid-template-columns:1fr}
   .bar-row { grid-template-columns:105px 1fr 42px; gap:.45rem; }
 }
+
+/* QR code buku pada pratinjau stiker */
+.stiker-body { display: flex; }
+.stiker-body-info { flex: 1; min-width: 0; }
+.stiker-qr { display: flex; align-items: center; padding: 4px; border-left: 1px solid var(--stiker-text, rgba(15, 47, 122, 0.18)); }
+.stiker-qr img { width: 88px; height: 88px; background: #fff; }

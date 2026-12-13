@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informasi Barang</title>
+<style>
+  body { margin:0; font-family:Arial,sans-serif; background:#f1f5f9; color:#0f172a; }
+  main { max-width:480px; margin:0 auto; background:#fff; min-height:100vh; padding:20px; box-sizing:border-box; }
+  h1 { font-size:1.3rem; color:#0f2f7a; }
+  img { display:block; max-width:100%; max-height:60vh; margin:0 auto 16px; border-radius:8px; }
+  dt { font-size:.75rem; color:#64748b; margin-top:12px; }
+  dd { margin:2px 0 0; white-space:pre-line; }
+</style>
+</head>
+<body>
+<main id="isi">Memuat data barang…</main>
+<script type="module">
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./js/config.js";
+import { KIB_SCHEMAS } from "./js/schemas.js";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const isi = document.getElementById("isi");
+const add = (tag, text) => {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  isi.appendChild(el);
+  return el;
+};
+const params = new URLSearchParams(location.search);
+const id = params.get("id");
+const kib = (params.get("kib") || "e").toLowerCase(); // stiker lama tanpa "kib" = KIB E
+const { data, error } = await createClient(SUPABASE_URL, SUPABASE_ANON_KEY).rpc("info_aset", { p_kib: kib, p_id: id });
+
+isi.textContent = "";
+if (error || !data) {
+  add("p", error ? "Gagal memuat data barang. Coba lagi." : "Data barang tidak ditemukan.");
+  if (error) console.error(error);
+} else {
+  if (data.foto_url) add("img").src = data.foto_url;
+  add("h1", data.judul_buku || data.nama_barang);
+  const dl = add("dl");
+  const fields = KIB_SCHEMAS[kib.toUpperCase()].fields;
+  const keys = ["keterangan", ...fields.map((f) => f.key).filter((k) => k !== "keterangan")];
+  for (const key of keys) {
+    if (["judul_buku", "foto_url"].includes(key)) continue;
+    const label = fields.find((f) => f.key === key)?.label || key;
+    if (!data[key]) continue;
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = label; dd.textContent = data[key];
+    dl.append(dt, dd);
+  }
+}
+</script>
+</body>
+</html>
