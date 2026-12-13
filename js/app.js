@@ -47,9 +47,9 @@ const STIKER_LOKASI_STORAGE_KEY = "stiker_nomor_lokasi";
 // Kalau ada beberapa rentang yang tumpang tindih, yang paling akhir dalam
 // daftar yang menang.
 const STIKER_DEFAULT_COLOR_RULES = [
-  { from: 2023, to: null, bgTop: "#ffffff", bgMiddle: "#ffffff", bgBottom: "#ffffff", text: "#0f2f7a" }, // 2023-sekarang: putih polos
+  { from: 2023, to: null, bgTop: "#ffffff", bgMiddle: "#ffffff", bgBottom: "#ffffff", text: "#0f2f7a", head: "#0f2f7a", headText: "#ffffff" }, // 2023-sekarang: putih polos
 ];
-const STIKER_DEFAULT_COLOR = { bgTop: "#ffffff", bgMiddle: "#ffffff", bgBottom: "#ffffff", text: "#0f2f7a" };
+const STIKER_DEFAULT_COLOR = { bgTop: "#ffffff", bgMiddle: "#ffffff", bgBottom: "#ffffff", text: "#0f2f7a", head: "#0f2f7a", headText: "#ffffff" };
 const STIKER_COLOR_RULES_STORAGE_KEY = "stiker_warna_tahun_rules";
 
 // Aturan warna yang sedang aktif dipakai (dimuat dari localStorage kalau
@@ -79,6 +79,9 @@ function loadStikerYearColorRules() {
           bgMiddle: r.bgMiddle || legacyBg,
           bgBottom: r.bgBottom || legacyBg,
           text: r.text || STIKER_DEFAULT_COLOR.text,
+          // aturan lama belum punya warna kop: pakai tampilan sebelumnya
+          head: r.head || r.text || STIKER_DEFAULT_COLOR.head,
+          headText: r.headText || r.bgTop || legacyBg,
         };
       });
   } catch {
@@ -98,7 +101,7 @@ function getStikerYearColor(year) {
         match = rule;
       }
     }
-    if (match) return { bgTop: match.bgTop, bgMiddle: match.bgMiddle, bgBottom: match.bgBottom, text: match.text };
+    if (match) return { bgTop: match.bgTop, bgMiddle: match.bgMiddle, bgBottom: match.bgBottom, text: match.text, head: match.head, headText: match.headText };
   }
   return STIKER_DEFAULT_COLOR;
 }
@@ -1883,6 +1886,8 @@ stikerColorAddRuleBtn.addEventListener("click", () => {
     bgMiddle: "#ffffff",
     bgBottom: "#ffffff",
     text: "#0f2f7a",
+    head: "#0f2f7a",
+    headText: "#ffffff",
   });
   renderStikerColorRulesList();
 });
@@ -1900,6 +1905,8 @@ stikerColorSaveBtn.addEventListener("click", () => {
       bgMiddle: r.bgMiddle || STIKER_DEFAULT_COLOR.bgMiddle,
       bgBottom: r.bgBottom || STIKER_DEFAULT_COLOR.bgBottom,
       text: r.text || STIKER_DEFAULT_COLOR.text,
+      head: r.head || STIKER_DEFAULT_COLOR.head,
+      headText: r.headText || STIKER_DEFAULT_COLOR.headText,
     }));
   if (cleaned.length === 0) {
     alert("Minimal harus ada satu rentang tahun.");
@@ -1943,20 +1950,28 @@ function renderStikerColorRulesList() {
         <input type="number" data-role="to" value="${rule.to === null || rule.to === undefined ? "" : rule.to}" placeholder="seterusnya" />
       </div>
       <div class="stiker-color-field">
-        <label>Warna atas</label>
+        <label>Latar atas</label>
         <span class="stiker-color-swatch-label"><input type="color" data-role="bgTop" value="${rule.bgTop}" /></span>
       </div>
       <div class="stiker-color-field">
-        <label>Warna tengah</label>
+        <label>Latar tengah</label>
         <span class="stiker-color-swatch-label"><input type="color" data-role="bgMiddle" value="${rule.bgMiddle}" /></span>
       </div>
       <div class="stiker-color-field">
-        <label>Warna bawah</label>
+        <label>Latar bawah</label>
         <span class="stiker-color-swatch-label"><input type="color" data-role="bgBottom" value="${rule.bgBottom}" /></span>
       </div>
       <div class="stiker-color-field">
-        <label>Warna teks/garis</label>
+        <label>Teks isi &amp; garis</label>
         <span class="stiker-color-swatch-label"><input type="color" data-role="text" value="${rule.text}" /></span>
+      </div>
+      <div class="stiker-color-field">
+        <label>Latar kop</label>
+        <span class="stiker-color-swatch-label"><input type="color" data-role="head" value="${rule.head}" /></span>
+      </div>
+      <div class="stiker-color-field">
+        <label>Teks kop</label>
+        <span class="stiker-color-swatch-label"><input type="color" data-role="headText" value="${rule.headText}" /></span>
       </div>
       <button type="button" class="stiker-color-rule-remove" data-role="remove">✕ Hapus</button>
     `;
@@ -1988,6 +2003,11 @@ function renderStikerColorRulesList() {
     row.querySelector('[data-role="text"]').addEventListener("input", (e) => {
       rule.text = e.target.value;
       applyPreview();
+    });
+    ["head", "headText"].forEach((key) => {
+      row.querySelector(`[data-role="${key}"]`).addEventListener("input", (e) => {
+        rule[key] = e.target.value;
+      });
     });
     row.querySelector('[data-role="remove"]').addEventListener("click", () => {
       stikerColorRulesDraft.splice(idx, 1);
@@ -2193,7 +2213,7 @@ function updateStikerPreview() {
 function stikerCardColorVars(schema, row) {
   const year = getRecordYear(schema, row);
   const color = getStikerYearColor(year);
-  return `--stiker-bg-top:${color.bgTop}; --stiker-bg-mid:${color.bgMiddle}; --stiker-bg-bottom:${color.bgBottom}; --stiker-text:${color.text};`;
+  return `--stiker-bg-top:${color.bgTop}; --stiker-bg-mid:${color.bgMiddle}; --stiker-bg-bottom:${color.bgBottom}; --stiker-text:${color.text}; --stiker-head:${color.head}; --stiker-head-text:${color.headText};`;
 }
 
 // ---------- QR code aset (KIB A-E): di-scan -> buka halaman buku.html ----------
@@ -2286,6 +2306,8 @@ function stikerPdfColors(schema, row) {
   return {
     text, // teks, garis pembatas & bingkai
     border: text,
+    head: hexToRgbArray(color.head),
+    headText: hexToRgbArray(color.headText),
     bgTop: hexToRgbArray(color.bgTop), // gradasi latar kartu: atas
     bgMiddle: hexToRgbArray(color.bgMiddle), // gradasi latar kartu: tengah
     bgBottom: hexToRgbArray(color.bgBottom), // gradasi latar kartu: bawah
@@ -2343,7 +2365,7 @@ function drawStickerOnPdf(doc, schema, row, nomorLokasi, x, y, w, h) {
   drawVerticalGradientRect(doc, x, y, w, h, c.bgTop, c.bgMiddle, c.bgBottom);
 
   // kop: blok warna penuh, teks memakai warna latar supaya kontras
-  doc.setFillColor(...c.text);
+  doc.setFillColor(...c.head);
   doc.rect(x, y, w, headH, "F");
   const logo = 8.6;
   [[BREBES_LOGO_DATA_URL, x + 2], [SCHOOL_LOGO_DATA_URL, x + w - logo - 2]].forEach(([img, lx]) => {
@@ -2358,7 +2380,7 @@ function drawStickerOnPdf(doc, schema, row, nomorLokasi, x, y, w, h) {
   const mid = x + w / 2;
   const titleW = w - (logo + 5) * 2;
   const center = { align: "center" };
-  doc.setTextColor(...c.bgTop);
+  doc.setTextColor(...c.headText);
   fit("BARANG MILIK DAERAH", mid, y + 4.1, titleW, 8, true, center);
   fit("PEMERINTAH KABUPATEN BREBES", mid, y + 6.9, titleW, 5.5, false, center);
   fit((row.unit_kerja || "").toString().trim().toUpperCase(), mid, y + 9.5, titleW, 5.5, false, center);
