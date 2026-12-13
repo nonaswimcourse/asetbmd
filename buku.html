@@ -44,6 +44,7 @@ if (error || !data) {
   const keys = ["keterangan", ...fields.map((f) => f.key).filter((k) => k !== "keterangan")];
   for (const key of keys) {
     if (["judul_buku", "foto_url"].includes(key)) continue;
+    if (kib === "e" && ["asal_daerah", "pencipta", "bahan", "jenis_hewan_tumbuhan"].includes(key)) continue;
     const label = fields.find((f) => f.key === key)?.label || key;
     if (!data[key]) continue;
     const dt = document.createElement("dt"), dd = document.createElement("dd");
