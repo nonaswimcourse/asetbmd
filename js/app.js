@@ -2208,34 +2208,30 @@ function stikerBookQr(schema, row) {
 }
 
 function renderStikerPreviewHtml(schema, row, nomorLokasi) {
+  const e = (v) => escapeHtml(String(v || "-"));
+  const unit = (row.unit_kerja || "").toString().trim().toUpperCase();
   const qr = stikerBookQr(schema, row);
-  const unit = (row.unit_kerja || "").toString().trim().toUpperCase() || "-";
-  const kodeBarang = row.kode_barang || "-";
-  const namaBarang = getStikerDisplayName(row);
-  const noReg = row.nomor_register || "-";
-  const tahun = getRecordYear(schema, row) || "-";
-  const lastColVal = stikerLastColValue(schema, row);
+  const field = (label, value) => `<div><small>${label}</small><b>${e(value)}</b></div>`;
 
   return `
-    <div class="stiker-row stiker-head">
-      <div class="stiker-logo-cell"><img src="${BREBES_LOGO_DATA_URL}" alt="Logo Kabupaten Brebes" /></div>
-      <div class="stiker-title-cell">
-        <div class="stiker-title-fixed">Barang Milik Daerah</div>
-        <div class="stiker-title-fixed">Pemerintah Kabupaten Brebes</div>
-        <div>${escapeHtml(unit)}</div>
+    <div class="stk-head">
+      <img src="${BREBES_LOGO_DATA_URL}" alt="Logo Kabupaten Brebes" />
+      <div><b>Barang Milik Daerah</b><span>Pemerintah Kabupaten Brebes</span><span>${e(unit)}</span></div>
+      <img src="${SCHOOL_LOGO_DATA_URL}" alt="Logo SDN Tanjung 03" />
+    </div>
+    <div class="stk-body">
+      <div class="stk-info">
+        ${field("Nomor lokasi", nomorLokasi)}
+        ${field("Kode barang", row.kode_barang)}
+        <div class="stk-name">${e(getStikerDisplayName(row))}</div>
+        <div class="stk-foot">
+          ${field("No. register", row.nomor_register)}
+          ${field("Tahun", getRecordYear(schema, row))}
+          ${field(stikerHasRuang(schema) ? "Ruang" : "Harga", stikerLastColValue(schema, row))}
+        </div>
       </div>
-      <div class="stiker-logo-cell-right"><img src="${SCHOOL_LOGO_DATA_URL}" alt="Logo SDN Tanjung 03" /></div>
+      <div class="stk-qr"><img src="${qr.createDataURL(4, 8)}" alt="QR info barang" /><small>Scan untuk info</small></div>
     </div>
-    <div class="stiker-body"><div class="stiker-body-info">
-    <div class="stiker-row"><div class="stiker-line" style="flex:1">${escapeHtml(String(nomorLokasi || "-"))}</div></div>
-    <div class="stiker-row"><div class="stiker-line" style="flex:1">${escapeHtml(String(kodeBarang))}</div></div>
-    <div class="stiker-row"><div class="stiker-line stiker-line-small" style="flex:1">${escapeHtml(namaBarang)}</div></div>
-    <div class="stiker-row stiker-bottom-row">
-      <div class="stiker-bottom-cell">${escapeHtml(String(noReg))}</div>
-      <div class="stiker-bottom-cell">${escapeHtml(String(tahun))}</div>
-      <div class="stiker-bottom-cell">${escapeHtml(String(lastColVal))}</div>
-    </div>
-    </div>${qr ? `<div class="stiker-qr"><img src="${qr.createDataURL(4, 8)}" alt="QR info barang" /></div>` : ""}</div>
   `;
 }
 
@@ -2329,151 +2325,92 @@ function drawVerticalGradientRect(doc, x, y, w, h, colorTop, colorMiddle, colorB
 }
 
 function drawStickerOnPdf(doc, schema, row, nomorLokasi, x, y, w, h) {
-  // headerH diperbesar (0.26 -> 0.30 dari tinggi kartu) khusus supaya logo
-  // kiri/kanan bisa digambar lebih besar dan tetap jelas saat dicetak;
-  // baris-baris di bawahnya (lokasi/kode/nama) tetap sama, sisa tinggi
-  // diserap oleh bottomH (baris No.Reg/Tahun/Ruang) yang masih cukup lega
-  // untuk satu baris teks.
-  const headerH = h * 0.3;
-  const lokasiH = h * 0.15;
-  const kodeH = h * 0.15;
-  const namaH = h * 0.2;
-  const bottomH = h - headerH - lokasiH - kodeH - namaH;
   const c = stikerPdfColors(schema, row);
+  const headH = 11;
+  const qrW = 24;
+  const bodyW = w - qrW;
+  const pad = 2.5;
 
-  // --- latar belakang tiap baris: gradasi 3 warna (atas/tengah/bawah)
-  // mengikuti warna tahun barang (lihat STIKER_YEAR_COLOR_RULES) ---
+  // tulis teks; ukuran font diperkecil otomatis kalau tidak muat
+  const fit = (text, tx, ty, maxW, size, bold, opts) => {
+    const t = String(text || "-");
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    doc.setFontSize(size);
+    while (size > 4 && doc.getTextWidth(t) > maxW) doc.setFontSize((size -= 0.25));
+    doc.text(doc.splitTextToSize(t, maxW)[0], tx, ty, opts);
+  };
+
   drawVerticalGradientRect(doc, x, y, w, h, c.bgTop, c.bgMiddle, c.bgBottom);
 
-  // --- bingkai & garis pembatas (navy, lebih halus dari hitam pekat) ---
+  // kop: blok warna penuh, teks memakai warna latar supaya kontras
+  doc.setFillColor(...c.text);
+  doc.rect(x, y, w, headH, "F");
+  const logo = 8.6;
+  [[BREBES_LOGO_DATA_URL, x + 2], [SCHOOL_LOGO_DATA_URL, x + w - logo - 2]].forEach(([img, lx]) => {
+    doc.setFillColor(...c.white);
+    doc.circle(lx + logo / 2, y + headH / 2, logo / 2 + 0.6, "F");
+    try {
+      doc.addImage(img, "PNG", lx, y + (headH - logo) / 2, logo, logo);
+    } catch {
+      // stiker tetap dibuat tanpa logo
+    }
+  });
+  const mid = x + w / 2;
+  const titleW = w - (logo + 5) * 2;
+  const center = { align: "center" };
+  doc.setTextColor(...c.bgTop);
+  fit("BARANG MILIK DAERAH", mid, y + 4.1, titleW, 8, true, center);
+  fit("PEMERINTAH KABUPATEN BREBES", mid, y + 6.9, titleW, 5.5, false, center);
+  fit((row.unit_kerja || "").toString().trim().toUpperCase(), mid, y + 9.5, titleW, 5.5, false, center);
+
+  // label kecil di atas, nilai tebal di bawahnya
+  const field = (label, value, fx, fy, maxW, size) => {
+    doc.setTextColor(...c.text);
+    fit(label, fx, fy + 2.3, maxW, 4.5, false);
+    fit(value, fx, fy + 5.3, maxW, size, true);
+  };
+  const top = y + headH;
+  const inner = bodyW - pad * 2;
+  field("Nomor lokasi", nomorLokasi, x + pad, top + 0.5, inner, 7.5);
+  field("Kode barang", row.kode_barang, x + pad, top + 7.3, inner, 7.5);
+
+  doc.setTextColor(...c.text);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7);
+  doc.splitTextToSize(getStikerDisplayName(row) || "-", inner).slice(0, 2)
+    .forEach((t, i) => doc.text(t, x + pad, top + 17.3 + i * 2.9));
+
+  const footY = y + h - 7;
+  doc.setDrawColor(...c.border);
+  doc.setLineWidth(0.2);
+  doc.line(x + pad, footY, x + bodyW - pad, footY);
+  field("No. register", row.nomor_register, x + pad, footY, 16, 7);
+  field("Tahun", getRecordYear(schema, row), x + pad + 19, footY, 11, 7);
+  field(stikerHasRuang(schema) ? "Ruang" : "Harga", stikerLastColValue(schema, row),
+    x + pad + 33, footY, bodyW - pad * 2 - 33, 7);
+
+  // QR di kotak putih
+  const qr = stikerBookQr(schema, row);
+  const size = 21.5;
+  const qx = x + bodyW + (qrW - size) / 2 - 0.5;
+  const qy = top + 3;
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(qx, qy, size, size, 1.2, 1.2, "F");
+  const n = qr.getModuleCount();
+  const cell = size / (n + 4);
+  doc.setFillColor(0, 0, 0);
+  for (let r = 0; r < n; r++) {
+    for (let k = 0; k < n; k++) {
+      if (qr.isDark(r, k)) doc.rect(qx + (k + 2) * cell, qy + (r + 2) * cell, cell, cell, "F");
+    }
+  }
+  doc.setTextColor(...c.text);
+  fit("Scan untuk info", qx + size / 2, qy + size + 2.8, size, 5, true, center);
+
   doc.setDrawColor(...c.border);
   doc.setLineWidth(0.3);
   doc.rect(x, y, w, h);
-
-  // --- baris header: logo Kab. Brebes kiri + judul 3 baris tengah + logo
-  // sekolah (SDN Tanjung 03) kanan, keduanya di atas bidang putih bulat ---
-  // logoW diperbesar (0.22 -> 0.24 dari lebar kartu) sejalan dengan headerH
-  // di atas, supaya logo bulat kiri/kanan tampil lebih besar & tajam saat
-  // dicetak (sebelumnya logo dibatasi terlalu kecil oleh sel logo).
-  const logoW = w * 0.24;
-  doc.setDrawColor(...c.border);
-  doc.setLineWidth(0.2);
-  doc.line(x + logoW, y, x + logoW, y + headerH);
-  doc.line(x + w - logoW, y, x + w - logoW, y + headerH);
-  doc.setDrawColor(...c.border);
-  doc.setLineWidth(0.3);
-  doc.line(x, y + headerH, x + w, y + headerH);
-  // Logo harus muat persis di dalam sel logo (lebar logoW x tinggi headerH),
-  // jadi ukurannya dibatasi oleh sisi TERKECIL dari sel itu (bukan cuma
-  // lebar) supaya tidak meluber ke luar garis kop / baris di bawahnya.
-  // Ditambah lingkaran putih di belakang logo supaya logo tetap rapi
-  // di atas latar putih (bukan cuma nempel polos).
-  // logoPad dikecilkan (1.2 -> 0.6mm) supaya tambahan ruang dari headerH &
-  // logoW di atas benar-benar dipakai membesarkan logo, bukan cuma jadi
-  // margin kosong di sekeliling logo.
-  const logoPad = 0.6;
-  const logoSize = Math.min(logoW, headerH) - logoPad * 2;
-  const logoY = y + (headerH - logoSize) / 2;
-  try {
-    const logoX = x + (logoW - logoSize) / 2;
-    doc.setFillColor(...c.white);
-    doc.circle(logoX + logoSize / 2, logoY + logoSize / 2, logoSize / 2 + 0.6, "F");
-    doc.addImage(BREBES_LOGO_DATA_URL, "PNG", logoX, logoY, logoSize, logoSize);
-  } catch {
-    // kalau logo gagal digambar, stiker tetap dibuat tanpa logo
-  }
-  try {
-    const logoXRight = x + w - logoW + (logoW - logoSize) / 2;
-    doc.setFillColor(...c.white);
-    doc.circle(logoXRight + logoSize / 2, logoY + logoSize / 2, logoSize / 2 + 0.6, "F");
-    doc.addImage(SCHOOL_LOGO_DATA_URL, "PNG", logoXRight, logoY, logoSize, logoSize);
-  } catch {
-    // kalau logo sekolah gagal digambar, stiker tetap dibuat tanpa logo kanan
-  }
-
-  const titleCenterX = x + w / 2;
-  const unit = (row.unit_kerja || "").toString().trim().toUpperCase() || "-";
-  const titleLines = ["BARANG MILIK DAERAH", "PEMERINTAH KABUPATEN BREBES", unit];
-  doc.setFont(undefined, "bold");
-  doc.setFontSize(6.2);
-  doc.setTextColor(...c.text);
-  const lineGap = headerH / (titleLines.length + 0.5);
-  // Lebar teks dibatasi simetris (margin kiri = margin kanan = lebar logo)
-  // supaya judul benar-benar center di TENGAH KARTU — sejajar dengan baris
-  // Nomor Lokasi & Nama Barang/Judul Buku di bawahnya yang juga full-width
-  // center — bukan cuma center di ruang kosong sebelah kanan logo.
-  const titleMaxWidth = w - logoW * 2 - 2;
-  titleLines.forEach((t, idx) => {
-    const wrapped = doc.splitTextToSize(t, titleMaxWidth);
-    doc.text(wrapped[0], titleCenterX, y + lineGap * (idx + 0.9), { align: "center" });
-  });
-
-  // --- QR code di kolom kanan (di bawah kop) ---
-  const qr = stikerBookQr(schema, row);
-  const qrColW = qr ? 24 : 0;
-  const bodyW = w - qrColW;
-  if (qr) {
-    const size = Math.min(qrColW, h - headerH) - 2;
-    const qx = x + bodyW + (qrColW - size) / 2;
-    const qy = y + headerH + (h - headerH - size) / 2;
-    const n = qr.getModuleCount();
-    const cell = size / (n + 4); // 2 modul tepi putih di tiap sisi
-    doc.line(x + bodyW, y + headerH, x + bodyW, y + h);
-    doc.setFillColor(255, 255, 255);
-    doc.rect(qx, qy, size, size, "F");
-    doc.setFillColor(0, 0, 0);
-    for (let r = 0; r < n; r++) {
-      for (let k = 0; k < n; k++) {
-        if (qr.isDark(r, k)) doc.rect(qx + (k + 2) * cell, qy + (r + 2) * cell, cell, cell, "F");
-      }
-    }
-  }
-
-  // --- baris Nomor Lokasi ---
-  let curY = y + headerH;
-  doc.setDrawColor(...c.border);
-  doc.line(x, curY + lokasiH, x + bodyW, curY + lokasiH);
-  doc.setFontSize(7);
-  doc.setTextColor(...c.text);
-  doc.text(nomorLokasi || "-", x + bodyW / 2, curY + lokasiH / 2 + 1.2, { align: "center" });
-
-  // --- baris Kode Barang ---
-  curY += lokasiH;
-  doc.line(x, curY + kodeH, x + bodyW, curY + kodeH);
-  doc.text((row.kode_barang || "-").toString(), x + bodyW / 2, curY + kodeH / 2 + 1.2, { align: "center" });
-
-  // --- baris Nama Barang / Judul (bisa 2 baris) ---
-  curY += kodeH;
-  doc.line(x, curY + namaH, x + bodyW, curY + namaH);
-  doc.setFont(undefined, "normal");
-  doc.setFontSize(6.3);
-  doc.setTextColor(51, 65, 85);
-  const namaBarang = getStikerDisplayName(row);
-  const namaWrapped = doc.splitTextToSize(namaBarang, bodyW - 4).slice(0, 2);
-  const namaLineH = namaH / (namaWrapped.length + 0.6);
-  namaWrapped.forEach((t, idx) => {
-    doc.text(t, x + bodyW / 2, curY + namaLineH * (idx + 0.9), { align: "center" });
-  });
-
-  // --- baris bawah: No. Register | Tahun | Harga ---
-  curY += namaH;
-  const colW = bodyW / 3;
-  doc.setDrawColor(...c.border);
-  doc.setLineWidth(0.2);
-  doc.line(x + colW, curY, x + colW, curY + bottomH);
-  doc.line(x + colW * 2, curY, x + colW * 2, curY + bottomH);
-  doc.setFont(undefined, "bold");
-  doc.setFontSize(7.3);
-  doc.setTextColor(...c.text);
-  const noReg = (row.nomor_register || "-").toString();
-  const tahun = getRecordYear(schema, row) || "-";
-  const lastColVal = String(stikerLastColValue(schema, row));
-  const bottomTextY = curY + bottomH / 2 + 1.4;
-  doc.text(noReg, x + colW / 2, bottomTextY, { align: "center" });
-  doc.text(tahun, x + colW * 1.5, bottomTextY, { align: "center" });
-  doc.text(lastColVal, x + colW * 2.5, bottomTextY, { align: "center" });
-
-  doc.setFont(undefined, "normal");
+  doc.setFont("helvetica", "normal");
   doc.setTextColor(0, 0, 0);
 }
 
