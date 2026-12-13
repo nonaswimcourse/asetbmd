@@ -2388,9 +2388,9 @@ function drawStickerOnPdf(doc, schema, row, nomorLokasi, x, y, w, h) {
   const titleW = w - (logo + 5) * 2;
   const center = { align: "center" };
   doc.setTextColor(...c.headText);
-  fit("BARANG MILIK DAERAH", mid, y + 4.1, titleW, 8, true, center);
-  fit("PEMERINTAH KABUPATEN BREBES", mid, y + 6.9, titleW, 5.5, false, center);
-  fit((row.unit_kerja || "").toString().trim().toUpperCase(), mid, y + 9.5, titleW, 5.5, false, center);
+  fit("BARANG MILIK DAERAH", mid, y + 3.8, titleW, 8, true, center);
+  fit("PEMERINTAH KABUPATEN BREBES", mid, y + 7, titleW, 7, true, center);
+  fit((row.unit_kerja || "").toString().trim().toUpperCase(), mid, y + 10.1, titleW, 7, true, center);
 
   // label kecil di atas, nilai tebal di bawahnya
   const field = (label, value, fx, fy, maxW, size) => {
