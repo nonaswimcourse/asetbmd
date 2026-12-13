@@ -2368,6 +2368,12 @@ function drawStickerOnPdf(doc, schema, row, nomorLokasi, x, y, w, h) {
   // kop: blok warna penuh, teks memakai warna latar supaya kontras
   doc.setFillColor(...c.head);
   doc.rect(x, y, w, headH, "F");
+  // garis kop ganda (tebal + tipis), tetap terlihat walau kop berwarna putih
+  doc.setDrawColor(...c.text);
+  doc.setLineWidth(0.6);
+  doc.line(x, y + headH + 0.1, x + w, y + headH + 0.1);
+  doc.setLineWidth(0.15);
+  doc.line(x, y + headH + 0.9, x + w, y + headH + 0.9);
   const logo = 8.6;
   [[BREBES_LOGO_DATA_URL, x + 2], [SCHOOL_LOGO_DATA_URL, x + w - logo - 2]].forEach(([img, lx]) => {
     doc.setFillColor(...c.white);
