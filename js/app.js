@@ -2196,7 +2196,19 @@ function stikerCardColorVars(schema, row) {
   return `--stiker-bg-top:${color.bgTop}; --stiker-bg-mid:${color.bgMiddle}; --stiker-bg-bottom:${color.bgBottom}; --stiker-text:${color.text};`;
 }
 
+// ---------- QR code aset (KIB A-E): di-scan -> buka halaman buku.html ----------
+function stikerBookQr(schema, row) {
+  const url = new URL("buku.html", window.location.href);
+  url.searchParams.set("kib", schema.key.toLowerCase());
+  url.searchParams.set("id", row.id);
+  const qr = window.qrcode(0, "M");
+  qr.addData(url.href);
+  qr.make();
+  return qr;
+}
+
 function renderStikerPreviewHtml(schema, row, nomorLokasi) {
+  const qr = stikerBookQr(schema, row);
   const unit = (row.unit_kerja || "").toString().trim().toUpperCase() || "-";
   const kodeBarang = row.kode_barang || "-";
   const namaBarang = getStikerDisplayName(row);
@@ -2214,6 +2226,7 @@ function renderStikerPreviewHtml(schema, row, nomorLokasi) {
       </div>
       <div class="stiker-logo-cell-right"><img src="${SCHOOL_LOGO_DATA_URL}" alt="Logo SDN Tanjung 03" /></div>
     </div>
+    <div class="stiker-body"><div class="stiker-body-info">
     <div class="stiker-row"><div class="stiker-line" style="flex:1">${escapeHtml(String(nomorLokasi || "-"))}</div></div>
     <div class="stiker-row"><div class="stiker-line" style="flex:1">${escapeHtml(String(kodeBarang))}</div></div>
     <div class="stiker-row"><div class="stiker-line stiker-line-small" style="flex:1">${escapeHtml(namaBarang)}</div></div>
@@ -2222,6 +2235,7 @@ function renderStikerPreviewHtml(schema, row, nomorLokasi) {
       <div class="stiker-bottom-cell">${escapeHtml(String(tahun))}</div>
       <div class="stiker-bottom-cell">${escapeHtml(String(lastColVal))}</div>
     </div>
+    </div>${qr ? `<div class="stiker-qr"><img src="${qr.createDataURL(4, 8)}" alt="QR info barang" /></div>` : ""}</div>
   `;
 }
 
@@ -2394,35 +2408,56 @@ function drawStickerOnPdf(doc, schema, row, nomorLokasi, x, y, w, h) {
     doc.text(wrapped[0], titleCenterX, y + lineGap * (idx + 0.9), { align: "center" });
   });
 
+  // --- QR code di kolom kanan (di bawah kop) ---
+  const qr = stikerBookQr(schema, row);
+  const qrColW = qr ? 24 : 0;
+  const bodyW = w - qrColW;
+  if (qr) {
+    const size = Math.min(qrColW, h - headerH) - 2;
+    const qx = x + bodyW + (qrColW - size) / 2;
+    const qy = y + headerH + (h - headerH - size) / 2;
+    const n = qr.getModuleCount();
+    const cell = size / (n + 4); // 2 modul tepi putih di tiap sisi
+    doc.line(x + bodyW, y + headerH, x + bodyW, y + h);
+    doc.setFillColor(255, 255, 255);
+    doc.rect(qx, qy, size, size, "F");
+    doc.setFillColor(0, 0, 0);
+    for (let r = 0; r < n; r++) {
+      for (let k = 0; k < n; k++) {
+        if (qr.isDark(r, k)) doc.rect(qx + (k + 2) * cell, qy + (r + 2) * cell, cell, cell, "F");
+      }
+    }
+  }
+
   // --- baris Nomor Lokasi ---
   let curY = y + headerH;
   doc.setDrawColor(...c.border);
-  doc.line(x, curY + lokasiH, x + w, curY + lokasiH);
+  doc.line(x, curY + lokasiH, x + bodyW, curY + lokasiH);
   doc.setFontSize(7);
   doc.setTextColor(...c.text);
-  doc.text(nomorLokasi || "-", x + w / 2, curY + lokasiH / 2 + 1.2, { align: "center" });
+  doc.text(nomorLokasi || "-", x + bodyW / 2, curY + lokasiH / 2 + 1.2, { align: "center" });
 
   // --- baris Kode Barang ---
   curY += lokasiH;
-  doc.line(x, curY + kodeH, x + w, curY + kodeH);
-  doc.text((row.kode_barang || "-").toString(), x + w / 2, curY + kodeH / 2 + 1.2, { align: "center" });
+  doc.line(x, curY + kodeH, x + bodyW, curY + kodeH);
+  doc.text((row.kode_barang || "-").toString(), x + bodyW / 2, curY + kodeH / 2 + 1.2, { align: "center" });
 
   // --- baris Nama Barang / Judul (bisa 2 baris) ---
   curY += kodeH;
-  doc.line(x, curY + namaH, x + w, curY + namaH);
+  doc.line(x, curY + namaH, x + bodyW, curY + namaH);
   doc.setFont(undefined, "normal");
   doc.setFontSize(6.3);
   doc.setTextColor(51, 65, 85);
   const namaBarang = getStikerDisplayName(row);
-  const namaWrapped = doc.splitTextToSize(namaBarang, w - 4).slice(0, 2);
+  const namaWrapped = doc.splitTextToSize(namaBarang, bodyW - 4).slice(0, 2);
   const namaLineH = namaH / (namaWrapped.length + 0.6);
   namaWrapped.forEach((t, idx) => {
-    doc.text(t, x + w / 2, curY + namaLineH * (idx + 0.9), { align: "center" });
+    doc.text(t, x + bodyW / 2, curY + namaLineH * (idx + 0.9), { align: "center" });
   });
 
   // --- baris bawah: No. Register | Tahun | Harga ---
   curY += namaH;
-  const colW = w / 3;
+  const colW = bodyW / 3;
   doc.setDrawColor(...c.border);
   doc.setLineWidth(0.2);
   doc.line(x + colW, curY, x + colW, curY + bottomH);
