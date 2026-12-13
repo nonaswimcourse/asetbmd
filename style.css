@@ -642,3 +642,7 @@ button:disabled { opacity: .58; cursor: not-allowed !important; }
 
 /* garis kop ganda */
 .stk-head { border-bottom: 4px double var(--stiker-text, #0f2f7a); }
+
+/* teks kop: tebal & huruf besar semua */
+.stk-head b, .stk-head span { font-weight: 800; text-transform: uppercase; }
+.stk-head span { font-size: 0.74rem; }
