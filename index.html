@@ -94,6 +94,17 @@
           <div class="stat-card skeleton-card"></div><div class="stat-card skeleton-card"></div>
           <div class="stat-card skeleton-card"></div><div class="stat-card skeleton-card"></div>
         </div>
+        <section class="dashboard-panel rekap-panel">
+          <div class="panel-heading">
+            <div><h3>Rekap per tahun perolehan</h3><p class="muted small">Jumlah data dan nilai harga dari data yang sudah diinput.</p></div>
+            <select id="rekapKibSelect" class="filter-select" aria-label="Pilih KIB untuk rekap">
+              <option value="">Semua KIB</option>
+              <option value="A">KIB A</option><option value="B">KIB B</option><option value="C">KIB C</option>
+              <option value="D">KIB D</option><option value="E">KIB E</option>
+            </select>
+          </div>
+          <div id="rekapBody" aria-live="polite"></div>
+        </section>
         <section class="dashboard-grid">
           <div class="dashboard-panel">
             <div class="panel-heading"><div><h3>Distribusi KIB</h3><p class="muted small">Jumlah record pada masing-masing kartu inventaris.</p></div></div>

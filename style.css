@@ -646,3 +646,19 @@ button:disabled { opacity: .58; cursor: not-allowed !important; }
 /* teks kop: tebal & huruf besar semua */
 .stk-head b, .stk-head span { font-weight: 800; text-transform: uppercase; }
 .stk-head span { font-size: 0.74rem; }
+
+/* ---------- rekap per tahun ---------- */
+.rekap-panel { margin-bottom:1rem; min-width:0; }
+.rekap-panel .panel-heading { flex-wrap:wrap; }
+.rekap-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:.75rem; margin-bottom:1rem; }
+.rekap-summary div { display:flex; flex-direction:column; gap:.2rem; padding:.9rem 1rem; border-radius:var(--radius-md); background:var(--bg); }
+.rekap-summary div:first-child { background:var(--brand-navy); color:#fff; }
+.rekap-summary span, .rekap-summary small { font-size:.78rem; opacity:.75; }
+.rekap-summary strong { font-size:1.35rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.rekap-panel .table-scroll { max-height:420px; overflow:auto; }
+.rekap-table { width:100%; border-collapse:collapse; font-size:.82rem; font-variant-numeric:tabular-nums; }
+.rekap-table th, .rekap-table td { padding:.55rem .7rem; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap; }
+.rekap-table th:first-child { text-align:left; }
+.rekap-total { min-width:190px; }
+.rekap-total i { display:block; height:5px; margin:.3rem 0 0 auto; border-radius:4px; background:var(--brand-blue); }
+.rekap-table tfoot th, .rekap-table tfoot td { font-weight:700; background:var(--bg); }
