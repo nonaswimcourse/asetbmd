@@ -488,6 +488,53 @@ refreshBtn?.addEventListener("click", () => loadData());
 
 // ================= DATA LOADING =================
 
+// ---------- filter tahun di menu KIB ----------
+const filterTahunSelect = document.getElementById("filterTahunSelect");
+let kibFilterTahun = "";
+let kibFilterKey = ""; // KIB pemilik filter; ganti KIB = filter direset
+
+// Supabase membatasi 1000 baris per permintaan, jadi ambil bertahap.
+async function fetchAllRows(makeQuery) {
+  const all = [];
+  for (;;) {
+    const { data, error } = await makeQuery().range(all.length, all.length + 999);
+    if (error) return { data: null, error };
+    if (!data.length) return { data: all, error: null };
+    all.push(...data);
+  }
+}
+
+function filterByKibTahun(schema, rows) {
+  if (!kibFilterTahun) return rows;
+  return rows.filter((r) => String(getRecordYear(schema, r)) === kibFilterTahun);
+}
+
+async function refreshKibYearOptions(schema) {
+  if (kibFilterKey !== schema.key) {
+    kibFilterKey = schema.key;
+    kibFilterTahun = "";
+  }
+  const { data, error } = await fetchAllRows(() =>
+    supabase.from(schema.table).select(schema.yearField).order("id")
+  );
+  if (error) return;
+  const years = new Set(data.map((r) => String(getRecordYear(schema, r))).filter(Boolean));
+  if (!years.has(kibFilterTahun)) kibFilterTahun = "";
+  filterTahunSelect.innerHTML =
+    `<option value="">Semua Tahun</option>` +
+    Array.from(years)
+      .sort((a, b) => b.localeCompare(a, "id"))
+      .map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`)
+      .join("");
+  filterTahunSelect.value = kibFilterTahun;
+}
+
+filterTahunSelect.addEventListener("change", (e) => {
+  kibFilterTahun = e.target.value;
+  page = 0;
+  loadData();
+});
+
 function searchableColumns(schema) {
   if (schema.searchFields) return schema.searchFields;
   return schema.fields
@@ -514,6 +561,8 @@ async function loadData() {
   pageDesc.textContent = schema.description;
   errorBox.style.display = "none";
 
+  await refreshKibYearOptions(schema);
+
   if (groupedView && schema.key !== "C") {
     await loadGroupedData(schema);
   } else {
@@ -529,20 +578,33 @@ async function loadFlatData(schema) {
   // Diurutkan ASCENDING (id lama → baru) supaya nomor urut & "No Urut" yang
   // diisi berurutan (mis. dari fitur "Jumlah Unit": 0001-0010) tampil dari
   // atas ke bawah 1 → 10, bukan terbalik 10 → 1.
-  let query = supabase
-    .from(schema.table)
-    .select("*", { count: "exact" })
-    .order("id", { ascending: true })
-    .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+  const makeQuery = () => {
+    let query = supabase
+      .from(schema.table)
+      .select("*", { count: "exact" })
+      .order("id", { ascending: true });
 
-  if (search.trim()) {
+    if (search.trim()) {
     const orFilter = searchableColumns(schema)
       .map((c) => `${c}.ilike.%${search.trim()}%`)
       .join(",");
-    query = query.or(orFilter);
-  }
+      query = query.or(orFilter);
+    }
+    return query;
+  };
 
-  const { data, error, count } = await query;
+  const from = page * PAGE_SIZE;
+  let data, error, count;
+  if (kibFilterTahun) {
+    // Tahun disaring di sisi klien (KIB C mengambil tahun dari tanggal).
+    const result = await fetchAllRows(makeQuery);
+    error = result.error;
+    const matched = filterByKibTahun(schema, result.data || []);
+    count = matched.length;
+    data = matched.slice(from, from + PAGE_SIZE);
+  } else {
+    ({ data, error, count } = await makeQuery().range(from, from + PAGE_SIZE - 1));
+  }
 
   if (error) {
     errorBox.textContent = error.message;
@@ -563,16 +625,19 @@ async function loadGroupedData(schema) {
   tableBody.innerHTML = `<tr><td class="muted center" colspan="99">Memuat & mengelompokkan data…</td></tr>`;
   pagination.style.display = "none";
 
-  let query = supabase.from(schema.table).select("*").order("nama_barang").order("nomor_register");
+  const makeQuery = () => {
+    let query = supabase.from(schema.table).select("*").order("nama_barang").order("nomor_register").order("id");
 
   if (search.trim()) {
     const orFilter = searchableColumns(schema)
       .map((c) => `${c}.ilike.%${search.trim()}%`)
       .join(",");
     query = query.or(orFilter);
-  }
+    }
+    return query;
+  };
 
-  const { data, error } = await query;
+  const { data, error } = await fetchAllRows(makeQuery);
 
   if (error) {
     errorBox.textContent = error.message;
@@ -581,8 +646,9 @@ async function loadGroupedData(schema) {
     return;
   }
 
-  totalCount = (data || []).length;
-  renderGroupedTable(schema, data || []);
+  const rows = filterByKibTahun(schema, data || []);
+  totalCount = rows.length;
+  renderGroupedTable(schema, rows);
   pageInfo.textContent = `${totalCount} data (dikelompokkan otomatis)`;
 }
 
@@ -1446,8 +1512,9 @@ confirmDeleteBtn.addEventListener("click", async () => {
 
 exportExcelBtn.addEventListener("click", async () => {
   const schema = currentSchema();
-  const { data, error } = await supabase.from(schema.table).select("*").order("id");
+  const { data: allData, error } = await fetchAllRows(() => supabase.from(schema.table).select("*").order("id"));
   if (error) return alert("Gagal mengambil data: " + error.message);
+  const data = filterByKibTahun(schema, allData);
 
   const headers = schema.fields.map((f) => f.label);
   const rows = (data || []).map((row, idx) => {
@@ -1467,8 +1534,9 @@ exportExcelBtn.addEventListener("click", async () => {
 
 exportPdfBtn.addEventListener("click", async () => {
   const schema = currentSchema();
-  const { data, error } = await supabase.from(schema.table).select("*").order("id");
+  const { data: allData, error } = await fetchAllRows(() => supabase.from(schema.table).select("*").order("id"));
   if (error) return alert("Gagal mengambil data: " + error.message);
+  const data = filterByKibTahun(schema, allData);
   exportTablePdf(schema, data || []);
 });
 
@@ -1816,6 +1884,7 @@ stikerFilterJudulSelect.addEventListener("change", (e) => {
 
 stikerFilterTahunSelect.addEventListener("change", (e) => {
   stikerFilterTahun = e.target.value;
+  populateStikerFilterOptions(KIB_SCHEMAS[stikerKibKey]);
   renderStikerList();
   updateStikerPreview();
 });
@@ -2058,7 +2127,7 @@ async function loadStikerData() {
   stikerErrorBox.style.display = "none";
   stikerLastColHeader.textContent = stikerHasRuang(schema) ? "Ruang" : "Harga";
 
-  const { data, error } = await supabase.from(schema.table).select("*").order("id");
+  const { data, error } = await fetchAllRows(() => supabase.from(schema.table).select("*").order("id"));
   if (error) {
     stikerErrorBox.textContent = error.message;
     stikerErrorBox.style.display = "block";
@@ -2078,10 +2147,12 @@ function populateStikerFilterOptions(schema) {
   const judulSet = new Set();
   const tahunSet = new Set();
   stikerRows.forEach((row) => {
+    const tahun = String(getRecordYear(schema, row) || "");
+    if (tahun) tahunSet.add(tahun);
+    // Judul hanya dari barang pada tahun yang dipilih.
+    if (stikerFilterTahun && tahun !== stikerFilterTahun) return;
     const judul = getStikerDisplayName(row);
     if (judul && judul !== "-") judulSet.add(judul);
-    const tahun = getRecordYear(schema, row);
-    if (tahun) tahunSet.add(String(tahun));
   });
 
   const judulOptions = Array.from(judulSet).sort((a, b) => a.localeCompare(b, "id"));
