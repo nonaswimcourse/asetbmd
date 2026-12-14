@@ -547,6 +547,30 @@ function searchableColumns(schema) {
 // Kalau skema mendefinisikan `displayFields` (daftar key), pakai itu;
 // kalau tidak, jatuh ke default: 8 field pertama pada skema (termasuk No Urut).
 function getDisplayFields(schema) {
+  const fields = getBaseDisplayFields(schema);
+  const tanggal = schema.fields.find((f) => f.key === "tanggal_pembukuan");
+  return tanggal && !fields.includes(tanggal) ? [...fields, tanggal] : fields;
+}
+
+// "2024-05-01" -> "01-05-2024"
+function formatTanggal(value) {
+  const m = String(value ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : String(value ?? "");
+}
+
+// Tanggal dari Excel (angka seri, 31/12/2024, atau 2024-12-31) -> format database.
+function parseTanggal(value) {
+  if (typeof value === "number") {
+    const d = XLSX.SSF.parse_date_code(value);
+    return d && d.y > 1900 ? `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}` : null;
+  }
+  const s = String(value ?? "").trim();
+  if (!s) return null;
+  const m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : s;
+}
+
+function getBaseDisplayFields(schema) {
   if (schema.displayFields) {
     return schema.displayFields
       .map((key) => schema.fields.find((f) => f.key === key))
@@ -728,6 +752,7 @@ function renderTable(schema, rows) {
 // Merender satu sel tabel sesuai tipe field: thumbnail untuk "image",
 // teks biasa (di-escape) untuk tipe lainnya.
 function renderCell(f, row) {
+  if (f.key === "tanggal_pembukuan") return escapeHtml(formatTanggal(row[f.key]) || "-");
   if (f.type === "image") {
     const url = row[f.key];
     return url
@@ -885,7 +910,15 @@ function renderGroupedTable(schema, rows) {
     tr.className = "group-row";
     tr.innerHTML =
       `<td>${noUrut}</td>` +
-      baseFields.map((f) => `<td>${renderCell(f, sample)}</td>`).join("") +
+      baseFields
+        .map((f) => {
+          if (f.key !== "tanggal_pembukuan") return `<td>${renderCell(f, sample)}</td>`;
+          // Tanggal bisa berbeda antar unit: tampilkan rentangnya.
+          const dates = sortedFieldValues(group.items, f.key);
+          const label = [...new Set([dates[0], dates[dates.length - 1]])].filter(Boolean).map(formatTanggal).join(" s.d. ");
+          return `<td>${escapeHtml(label || "-")}</td>`;
+        })
+        .join("") +
       `<td><span class="group-count-badge">${group.count} unit</span></td>
        <td>${escapeHtml(group.noUrutRange)}</td>
        <td>${escapeHtml(group.regRange)}</td>
@@ -1814,6 +1847,8 @@ function parseExcelFile(file, schema) {
               // ("Rp 1.500.000", "1.500.000") dan simpan sebagai angka murni.
               if (fieldByKey[key].type === "currency") {
                 mapped[key] = parseRupiah(value);
+              } else if (fieldByKey[key].type === "date") {
+                mapped[key] = parseTanggal(value);
               } else {
                 mapped[key] = value;
               }

@@ -28,6 +28,7 @@ const baseIdentity = [
   { key: "kode_barang", label: "Kode Barang", type: "text" },
   { key: "nama_barang", label: "Nama Barang", type: "text", required: true },
   { key: "nomor_register", label: "Nomor Register", type: "text" },
+  { key: "tanggal_pembukuan", label: "Tanggal Pembelian/Pembukuan", type: "date" },
 ];
 
 // Membuat salinan sebuah daftar field dengan sebagian labelnya diganti,
