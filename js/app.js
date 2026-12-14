@@ -414,7 +414,87 @@ async function fetchGroupCount(schema) {
   return { count: groupCount, error: null };
 }
 
+// ---------- rekap nilai per tahun di dashboard ----------
+let rekapData = []; // { key, rows: [{ tahun, nilai }], error }
+
+async function loadRekapTahun() {
+  const body = document.getElementById("rekapBody");
+  body.innerHTML = `<div class="dashboard-empty">Menghitung rekap…</div>`;
+  rekapData = await Promise.all(KIB_LIST.map(async (schema) => {
+    const { data, error } = await fetchAllRows(() =>
+      supabase.from(schema.table).select(`${schema.yearField},harga`).order("id")
+    );
+    const rows = (data || []).map((r) => ({
+      tahun: String(getRecordYear(schema, r) || "Tanpa tahun"),
+      nilai: Number(r.harga) || 0,
+    }));
+    return { key: schema.key, rows, error };
+  }));
+  renderRekapTahun();
+}
+
+function renderRekapTahun() {
+  const body = document.getElementById("rekapBody");
+  const pilih = document.getElementById("rekapKibSelect").value;
+  const sumber = rekapData.filter((k) => !pilih || k.key === pilih);
+  const gagal = sumber.filter((k) => k.error).map((k) => `KIB ${k.key}`);
+  const peringatan = gagal.length
+    ? `<div class="error-box">${gagal.join(", ")} gagal dimuat, jadi total belum lengkap. Klik Perbarui.</div>`
+    : "";
+
+  const tahunMap = new Map();
+  sumber.forEach((kib) => kib.rows.forEach(({ tahun, nilai }) => {
+    const t = tahunMap.get(tahun) || { jumlah: 0, nilai: 0, kib: {} };
+    t.jumlah += 1;
+    t.nilai += nilai;
+    t.kib[kib.key] = (t.kib[kib.key] || 0) + nilai;
+    tahunMap.set(tahun, t);
+  }));
+
+  if (!tahunMap.size) {
+    body.innerHTML = peringatan || `<div class="dashboard-empty">Belum ada data untuk direkap.</div>`;
+    return;
+  }
+
+  const angka = (n) => n.toLocaleString("id-ID");
+  const rupiah = (n) => `Rp ${angka(n)}`;
+  const list = [...tahunMap].sort(([a], [b]) =>
+    (a === "Tanpa tahun") - (b === "Tanpa tahun") || b.localeCompare(a)
+  );
+  const totalNilai = list.reduce((s, [, t]) => s + t.nilai, 0);
+  const totalJumlah = list.reduce((s, [, t]) => s + t.jumlah, 0);
+  const max = Math.max(1, ...list.map(([, t]) => t.nilai));
+  const puncak = list.reduce((a, b) => (b[1].nilai > a[1].nilai ? b : a));
+  const kolom = sumber.length > 1 ? sumber.map((k) => k.key) : [];
+
+  body.innerHTML = `${peringatan}
+    <div class="rekap-summary">
+      <div><span>Total nilai aset</span><strong>${rupiah(totalNilai)}</strong></div>
+      <div><span>Total data diinput</span><strong>${angka(totalJumlah)}</strong></div>
+      <div><span>Nilai tertinggi</span><strong>${escapeHtml(puncak[0])}</strong><small>${rupiah(puncak[1].nilai)}</small></div>
+    </div>
+    <div class="table-scroll">
+      <table class="rekap-table">
+        <thead><tr><th>Tahun</th><th>Jumlah</th>${kolom.map((k) => `<th>KIB ${k}</th>`).join("")}<th>Total nilai</th></tr></thead>
+        <tbody>${list.map(([tahun, t]) => `
+          <tr>
+            <th scope="row">${escapeHtml(tahun)}</th>
+            <td>${angka(t.jumlah)}</td>
+            ${kolom.map((k) => `<td>${angka(t.kib[k] || 0)}</td>`).join("")}
+            <td class="rekap-total"><b>${rupiah(t.nilai)}</b><i style="width:${(t.nilai / max) * 100}%"></i></td>
+          </tr>`).join("")}
+        </tbody>
+        <tfoot><tr><th scope="row">Total</th><td>${angka(totalJumlah)}</td>${kolom
+          .map((k) => `<td>${angka(list.reduce((s, [, t]) => s + (t.kib[k] || 0), 0))}</td>`)
+          .join("")}<td><b>${rupiah(totalNilai)}</b></td></tr></tfoot>
+      </table>
+    </div>`;
+}
+
+document.getElementById("rekapKibSelect").addEventListener("change", renderRekapTahun);
+
 async function loadDashboard() {
+  loadRekapTahun();
   dashboardStats.innerHTML = Array.from({length: 6}, () => `<div class="stat-card skeleton-card"></div>`).join("");
   dashboardBars.innerHTML = `<div class="dashboard-empty">Mengambil ringkasan data…</div>`;
 
