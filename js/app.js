@@ -435,62 +435,70 @@ async function loadRekapTahun() {
 
 function renderRekapTahun() {
   const body = document.getElementById("rekapBody");
-  const pilih = document.getElementById("rekapKibSelect").value;
-  const sumber = rekapData.filter((k) => !pilih || k.key === pilih);
+  const tahunSelect = document.getElementById("rekapTahunSelect");
+  const pilihKib = document.getElementById("rekapKibSelect").value;
+  const sumber = rekapData.filter((k) => !pilihKib || k.key === pilihKib);
   const gagal = sumber.filter((k) => k.error).map((k) => `KIB ${k.key}`);
   const peringatan = gagal.length
     ? `<div class="error-box">${gagal.join(", ")} gagal dimuat, jadi total belum lengkap. Klik Perbarui.</div>`
     : "";
 
-  const tahunMap = new Map();
-  sumber.forEach((kib) => kib.rows.forEach(({ tahun, nilai }) => {
-    const t = tahunMap.get(tahun) || { jumlah: 0, nilai: 0, kib: {} };
-    t.jumlah += 1;
-    t.nilai += nilai;
-    t.kib[kib.key] = (t.kib[kib.key] || 0) + nilai;
-    tahunMap.set(tahun, t);
-  }));
+  // Daftar tahun mengikuti KIB yang dipilih.
+  const semua = sumber.flatMap((k) => k.rows.map((r) => ({ ...r, kib: k.key })));
+  const daftarTahun = [...new Set(semua.map((r) => r.tahun))].sort(
+    (a, b) => (a === "Tanpa tahun") - (b === "Tanpa tahun") || a.localeCompare(b)
+  );
+  const pilihTahun = daftarTahun.includes(tahunSelect.value) ? tahunSelect.value : "";
+  tahunSelect.innerHTML =
+    `<option value="">Semua Tahun</option>` +
+    [...daftarTahun].reverse().map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+  tahunSelect.value = pilihTahun;
 
-  if (!tahunMap.size) {
-    body.innerHTML = peringatan || `<div class="dashboard-empty">Belum ada data untuk direkap.</div>`;
+  if (!semua.length) {
+    body.innerHTML = peringatan || `<div class="dashboard-empty">Belum ada data untuk grafik.</div>`;
     return;
   }
 
-  const angka = (n) => n.toLocaleString("id-ID");
-  const rupiah = (n) => `Rp ${angka(n)}`;
-  const list = [...tahunMap].sort(([a], [b]) =>
-    (a === "Tanpa tahun") - (b === "Tanpa tahun") || b.localeCompare(a)
-  );
-  const totalNilai = list.reduce((s, [, t]) => s + t.nilai, 0);
-  const totalJumlah = list.reduce((s, [, t]) => s + t.jumlah, 0);
-  const max = Math.max(1, ...list.map(([, t]) => t.nilai));
-  const puncak = list.reduce((a, b) => (b[1].nilai > a[1].nilai ? b : a));
-  const kolom = sumber.length > 1 ? sumber.map((k) => k.key) : [];
+  // Semua tahun: batang per tahun. Satu tahun: batang per KIB.
+  const dipilih = semua.filter((r) => !pilihTahun || r.tahun === pilihTahun);
+  const label = pilihTahun ? sumber.map((k) => k.key) : daftarTahun;
+  const batang = label.map((l) => {
+    const rows = dipilih.filter((r) => (pilihTahun ? r.kib : r.tahun) === l);
+    return {
+      nama: pilihTahun ? `KIB ${l}` : l,
+      tahun: pilihTahun ? "" : l,
+      jumlah: rows.length,
+      nilai: rows.reduce((s, r) => s + r.nilai, 0),
+    };
+  });
+
+  const max = Math.max(1, ...batang.map((x) => x.nilai));
+  const total = dipilih.reduce((s, r) => s + r.nilai, 0);
+  const rupiah = (n) => `Rp ${n.toLocaleString("id-ID")}`;
+  const singkat = (n) => new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
   body.innerHTML = `${peringatan}
-    <div class="rekap-summary">
-      <div><span>Total nilai aset</span><strong>${rupiah(totalNilai)}</strong></div>
-      <div><span>Total data diinput</span><strong>${angka(totalJumlah)}</strong></div>
-      <div><span>Nilai tertinggi</span><strong>${escapeHtml(puncak[0])}</strong><small>${rupiah(puncak[1].nilai)}</small></div>
-    </div>
-    <div class="table-scroll">
-      <table class="rekap-table">
-        <thead><tr><th>Tahun</th><th>Jumlah</th>${kolom.map((k) => `<th>KIB ${k}</th>`).join("")}<th>Total nilai</th></tr></thead>
-        <tbody>${list.map(([tahun, t]) => `
-          <tr>
-            <th scope="row">${escapeHtml(tahun)}</th>
-            <td>${angka(t.jumlah)}</td>
-            ${kolom.map((k) => `<td>${angka(t.kib[k] || 0)}</td>`).join("")}
-            <td class="rekap-total"><b>${rupiah(t.nilai)}</b><i style="width:${(t.nilai / max) * 100}%"></i></td>
-          </tr>`).join("")}
-        </tbody>
-        <tfoot><tr><th scope="row">Total</th><td>${angka(totalJumlah)}</td>${kolom
-          .map((k) => `<td>${angka(list.reduce((s, [, t]) => s + (t.kib[k] || 0), 0))}</td>`)
-          .join("")}<td><b>${rupiah(totalNilai)}</b></td></tr></tfoot>
-      </table>
+    <p class="rekap-headline"><strong>${rupiah(total)}</strong> dari ${dipilih.length.toLocaleString("id-ID")} data</p>
+    <div class="rekap-chart">
+      ${batang.map((x) => `
+        <button type="button" class="rekap-col" data-tahun="${escapeHtml(x.tahun)}"
+          title="${escapeHtml(x.nama)}: ${rupiah(x.nilai)} (${x.jumlah} data)"
+          aria-label="${escapeHtml(x.nama)}: ${rupiah(x.nilai)}, ${x.jumlah} data">
+          <span class="rekap-bar-area"><b>${singkat(x.nilai)}</b><i style="height:${(x.nilai / max) * 85}%"></i></span>
+          <span>${escapeHtml(x.nama)}</span>
+          <small>${x.jumlah} data</small>
+        </button>`).join("")}
     </div>`;
+
+  // Klik batang tahun untuk melihat rinciannya per KIB.
+  body.querySelectorAll(".rekap-col").forEach((el) => el.addEventListener("click", () => {
+    if (!el.dataset.tahun) return;
+    tahunSelect.value = el.dataset.tahun;
+    renderRekapTahun();
+  }));
 }
 
+document.getElementById("rekapTahunSelect").addEventListener("change", renderRekapTahun);
 document.getElementById("rekapKibSelect").addEventListener("change", renderRekapTahun);
 
 async function loadDashboard() {
