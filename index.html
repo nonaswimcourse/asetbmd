@@ -136,6 +136,14 @@
             <button class="btn-secondary" id="pinjamRefreshBtn">↻ Perbarui</button>
           </div>
         </div>
+        <div class="dashboard-panel pindai">
+          <div class="pindai-baris">
+            <button class="btn-primary" id="pindaiBtn">📷 Scan buku</button>
+            <input id="pindaiTeks" class="search-input" placeholder="atau pakai alat scanner di sini, lalu Enter" aria-label="Hasil alat scanner" />
+          </div>
+          <div id="pindaiKamera"></div>
+          <div id="pindaiHasil" aria-live="polite"></div>
+        </div>
         <div id="pinjamError" class="error-box" style="display:none"></div>
         <div class="table-scroll">
           <table>
@@ -351,6 +359,7 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
