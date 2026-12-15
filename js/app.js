@@ -407,7 +407,7 @@ function showPinjamView() {
 }
 
 async function loadPinjam() {
-  const pesan = (teks) => (pinjamBody.innerHTML = `<tr><td class="muted center" colspan="7">${teks}</td></tr>`);
+  const pesan = (teks) => (pinjamBody.innerHTML = `<tr><td class="muted center" colspan="8">${teks}</td></tr>`);
   pinjamError.style.display = "none";
   pesan("Memuat data…");
   const { data, error } = await fetchAllRows(() => {
@@ -420,9 +420,8 @@ async function loadPinjam() {
     return pesan("Data tidak tersedia.");
   }
   if (!data.length) return pesan("Belum ada peminjaman.");
-  const tgl = (v) => (v ? new Date(v).toLocaleDateString("id-ID") : "-");
   pinjamBody.innerHTML = data.map((r) => `<tr>
-    ${[r.nama_peminjam, r.judul || "-", r.nomor_register || "-", r.ruang || "-", tgl(r.tanggal_pinjam), tgl(r.tanggal_kembali)]
+    ${[r.nama_peminjam, r.judul || "-", r.nomor_register || "-", r.ruang || "-", tgl(r.tanggal_pinjam), tgl(r.batas_kembali) + (terlambat(r) ? " (terlambat)" : ""), tgl(r.tanggal_kembali)]
       .map((v) => `<td>${escapeHtml(v)}</td>`).join("")}
     <td>${r.tanggal_kembali ? "Sudah kembali" : `<button class="btn-secondary small" data-kembali="${r.id}">Tandai kembali</button>`}</td>
   </tr>`).join("");
@@ -440,6 +439,11 @@ pinjamBody.addEventListener("click", async (e) => {
     tombol.disabled = false;
   } else loadPinjam();
 });
+const tgl = (v) => (v ? new Date(v).toLocaleDateString("id-ID") : "-");
+// Tanggal lokal dalam format YYYY-MM-DD, n hari dari sekarang.
+const hariKe = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString("en-CA");
+const terlambat = (r) => !r.tanggal_kembali && !!r.batas_kembali && r.batas_kembali < hariKe(0);
+
 // ---------- scan buku untuk dipinjam / dikembalikan (hanya admin yang login) ----------
 const pindaiBtn = document.getElementById("pindaiBtn");
 const pindaiTeks = document.getElementById("pindaiTeks");
@@ -490,15 +494,15 @@ async function bukaBuku(teks) {
 
   pindaiHasil.textContent = "Mencari buku…";
   const buku = await supabase.from(KIB_SCHEMAS.E.table).select("judul_buku,nomor_register,ruang").eq("id", id).maybeSingle();
-  const aktif = await supabase.from("peminjaman").select("id,nama_peminjam").eq("aset_id", id).is("tanggal_kembali", null).maybeSingle();
+  const aktif = await supabase.from("peminjaman").select("id,nama_peminjam,tanggal_pinjam,batas_kembali,tanggal_kembali").eq("aset_id", id).is("tanggal_kembali", null).maybeSingle();
   if (buku.error || aktif.error) return (pindaiHasil.textContent = `Gagal memuat: ${(buku.error || aktif.error).message}`);
   if (!buku.data) return (pindaiHasil.textContent = "Buku tidak ditemukan.");
 
   const b = buku.data;
   const info = `<p><strong>${escapeHtml(b.judul_buku || "-")}</strong><br>No. Register ${escapeHtml(b.nomor_register || "-")}, ${escapeHtml(b.ruang || "-")}</p>`;
   pindaiHasil.innerHTML = info + (aktif.data
-    ? `<p>Sedang dipinjam ${escapeHtml(aktif.data.nama_peminjam)}.</p><button class="btn-primary" type="button">Tandai kembali</button>`
-    : `<form class="pindai-baris"><input class="search-input" placeholder="Nama peminjam" aria-label="Nama peminjam" required minlength="2" maxlength="80"><button class="btn-primary">Pinjamkan</button></form>`);
+    ? `<p>Sedang dipinjam ${escapeHtml(aktif.data.nama_peminjam)} sejak ${tgl(aktif.data.tanggal_pinjam)}.<br>Batas kembali ${tgl(aktif.data.batas_kembali)}${terlambat(aktif.data) ? " (terlambat)" : ""}.</p><button class="btn-primary" type="button">Tandai kembali</button>`
+    : `<form class="pindai-baris"><input class="search-input" placeholder="Nama peminjam" aria-label="Nama peminjam" required minlength="2" maxlength="80"><label>Batas kembali <input type="date" class="search-input" required value="${hariKe(7)}" min="${hariKe(0)}"></label><button class="btn-primary">Pinjamkan</button></form>`);
 
   const selesai = (pesan) => {
     pindaiHasil.innerHTML = info + `<p>${escapeHtml(pesan)}</p>`;
@@ -511,8 +515,9 @@ async function bukaBuku(teks) {
       e.preventDefault();
       form.querySelector("button").disabled = true;
       const nama = form.querySelector("input").value.trim();
-      const { data, error } = await supabase.rpc("pinjam_buku", { p_id: id, p_nama: nama });
-      selesai(!error && data === "ok" ? `Tersimpan. Dipinjam oleh ${nama}.`
+      const batas = form.querySelector('input[type="date"]').value;
+      const { data, error } = await supabase.rpc("pinjam_buku", { p_id: id, p_nama: nama, p_batas: batas });
+      selesai(!error && data === "ok" ? `Tersimpan. Dipinjam oleh ${nama} pada ${tgl(Date.now())}, kembalikan paling lambat ${tgl(batas)}.`
         : data === "dipinjam" ? "Buku ini sudah dipinjam." : "Gagal menyimpan. Scan ulang dan coba lagi.");
     };
   } else {
