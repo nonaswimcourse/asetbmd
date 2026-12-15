@@ -400,6 +400,19 @@ function updateGroupToggleVisibility() {
 // - KIB E (groupByExactMatch): dikelompokkan berdasarkan SELURUH field selain
 //   field per-unit (No Urut/No. Register/ID Pemda), jadi select semua kolom
 //   skema supaya kunci pengelompokannya sama persis dengan tabel Data.
+// Kunci hitung di dashboard: buku dihitung per JUDUL (huruf besar/kecil dan
+// spasi ganda diabaikan), bukan per eksemplar. Selain buku mengikuti kelompok
+// di tabel Data; KIB C tidak dikelompokkan.
+function dashboardKey(schema, row) {
+  if (schema.key === "C") return `id:${row.id}`;
+  if (schema.key === "E") {
+    const judul = String(row.judul_buku || "").trim().replace(/\s+/g, " ").toLowerCase();
+    const buku = !row.jenis_koleksi || row.jenis_koleksi === "Buku / Perpustakaan";
+    if (buku && judul) return `judul:${judul}`;
+  }
+  return groupKeyForRow(schema, row);
+}
+
 async function fetchGroupCount(schema) {
   if (schema.key === "C") {
     const { count, error } = await supabase.from(schema.table).select("id", { count: "exact", head: true });
@@ -407,10 +420,11 @@ async function fetchGroupCount(schema) {
   }
 
   const selectCols = schema.groupByExactMatch ? schema.fields.map((f) => f.key).join(",") : "nama_barang";
-  const { data, error } = await supabase.from(schema.table).select(selectCols);
+  // fetchAllRows supaya data di atas 1.000 baris tetap terhitung semua.
+  const { data, error } = await fetchAllRows(() => supabase.from(schema.table).select(selectCols).order("id"));
   if (error) return { count: null, error };
 
-  const groupCount = new Set((data || []).map((row) => groupKeyForRow(schema, row))).size;
+  const groupCount = new Set((data || []).map((row) => dashboardKey(schema, row))).size;
   return { count: groupCount, error: null };
 }
 
@@ -422,11 +436,12 @@ async function loadRekapTahun() {
   body.innerHTML = `<div class="dashboard-empty">Menghitung rekap…</div>`;
   rekapData = await Promise.all(KIB_LIST.map(async (schema) => {
     const { data, error } = await fetchAllRows(() =>
-      supabase.from(schema.table).select(`${schema.yearField},harga`).order("id")
+      supabase.from(schema.table).select("*").order("id")
     );
     const rows = (data || []).map((r) => ({
       tahun: String(getRecordYear(schema, r) || "Tanpa tahun"),
       nilai: Number(r.harga) || 0,
+      kunci: `${schema.key}|${dashboardKey(schema, r)}`,
     }));
     return { key: schema.key, rows, error };
   }));
@@ -467,26 +482,27 @@ function renderRekapTahun() {
     return {
       nama: pilihTahun ? `KIB ${l}` : l,
       tahun: pilihTahun ? "" : l,
-      jumlah: rows.length,
+      jumlah: new Set(rows.map((r) => r.kunci)).size,
       nilai: rows.reduce((s, r) => s + r.nilai, 0),
     };
   });
 
+  const satuan = pilihKib === "E" ? "judul" : "kelompok";
   const max = Math.max(1, ...batang.map((x) => x.nilai));
   const total = dipilih.reduce((s, r) => s + r.nilai, 0);
   const rupiah = (n) => `Rp ${n.toLocaleString("id-ID")}`;
   const singkat = (n) => new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 
   body.innerHTML = `${peringatan}
-    <p class="rekap-headline"><strong>${rupiah(total)}</strong> dari ${dipilih.length.toLocaleString("id-ID")} data</p>
+    <p class="rekap-headline"><strong>${rupiah(total)}</strong> dari ${new Set(dipilih.map((r) => r.kunci)).size.toLocaleString("id-ID")} ${satuan}</p>
     <div class="rekap-chart">
       ${batang.map((x) => `
         <button type="button" class="rekap-col" data-tahun="${escapeHtml(x.tahun)}"
-          title="${escapeHtml(x.nama)}: ${rupiah(x.nilai)} (${x.jumlah} data)"
-          aria-label="${escapeHtml(x.nama)}: ${rupiah(x.nilai)}, ${x.jumlah} data">
+          title="${escapeHtml(x.nama)}: ${rupiah(x.nilai)} (${x.jumlah} ${satuan})"
+          aria-label="${escapeHtml(x.nama)}: ${rupiah(x.nilai)}, ${x.jumlah} ${satuan}">
           <span class="rekap-bar-area"><b>${singkat(x.nilai)}</b><i style="height:${(x.nilai / max) * 85}%"></i></span>
           <span>${escapeHtml(x.nama)}</span>
-          <small>${x.jumlah} data</small>
+          <small>${x.jumlah} ${satuan}</small>
         </button>`).join("")}
     </div>`;
 
