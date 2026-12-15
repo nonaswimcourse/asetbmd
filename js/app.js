@@ -350,6 +350,8 @@ function buildSidebar() {
 // ================= VIEW SWITCHING (Data <-> Cetak Stiker) =================
 
 function showDashboardView() {
+  pinjamView.style.display = "none";
+  pinjamNavBtn.classList.remove("active");
   currentView = "dashboard";
   dashboardView.style.display = "";
   dataView.style.display = "none";
@@ -360,6 +362,8 @@ function showDashboardView() {
 }
 
 function showDataView() {
+  pinjamView.style.display = "none";
+  pinjamNavBtn.classList.remove("active");
   currentView = "data";
   dashboardView.style.display = "none";
   dataView.style.display = "";
@@ -367,6 +371,8 @@ function showDataView() {
 }
 
 function showStikerView() {
+  pinjamView.style.display = "none";
+  pinjamNavBtn.classList.remove("active");
   currentView = "stiker";
   dashboardView.style.display = "none";
   dataView.style.display = "none";
@@ -377,6 +383,63 @@ function showStikerView() {
 }
 
 stikerNavBtn.addEventListener("click", showStikerView);
+
+// ================= PEMINJAMAN BUKU =================
+const pinjamView = document.getElementById("pinjamView");
+const pinjamNavBtn = document.getElementById("pinjamNavBtn");
+const pinjamBody = document.getElementById("pinjamBody");
+const pinjamFilter = document.getElementById("pinjamFilter");
+const pinjamError = document.getElementById("pinjamError");
+
+function showPinjamView() {
+  currentView = "pinjam";
+  dashboardView.style.display = "none";
+  dataView.style.display = "none";
+  stikerView.style.display = "none";
+  pinjamView.style.display = "";
+  buildSidebar();
+  pinjamNavBtn.classList.add("active");
+  closeMobileSidebar();
+  loadPinjam();
+}
+
+async function loadPinjam() {
+  const pesan = (teks) => (pinjamBody.innerHTML = `<tr><td class="muted center" colspan="7">${teks}</td></tr>`);
+  pinjamError.style.display = "none";
+  pesan("Memuat data…");
+  const { data, error } = await fetchAllRows(() => {
+    const q = supabase.from("peminjaman").select("*").order("tanggal_pinjam", { ascending: false }).order("id");
+    return pinjamFilter.value ? q.is("tanggal_kembali", null) : q;
+  });
+  if (error) {
+    pinjamError.textContent = `Gagal memuat: ${error.message}. Pastikan peminjaman.sql sudah dijalankan.`;
+    pinjamError.style.display = "block";
+    return pesan("Data tidak tersedia.");
+  }
+  if (!data.length) return pesan("Belum ada peminjaman.");
+  const tgl = (v) => (v ? new Date(v).toLocaleDateString("id-ID") : "-");
+  pinjamBody.innerHTML = data.map((r) => `<tr>
+    ${[r.nama_peminjam, r.judul || "-", r.nomor_register || "-", r.ruang || "-", tgl(r.tanggal_pinjam), tgl(r.tanggal_kembali)]
+      .map((v) => `<td>${escapeHtml(v)}</td>`).join("")}
+    <td>${r.tanggal_kembali ? "Sudah kembali" : `<button class="btn-secondary small" data-kembali="${r.id}">Tandai kembali</button>`}</td>
+  </tr>`).join("");
+}
+
+pinjamBody.addEventListener("click", async (e) => {
+  const tombol = e.target.closest("[data-kembali]");
+  if (!tombol) return;
+  tombol.disabled = true;
+  const { error } = await supabase.from("peminjaman")
+    .update({ tanggal_kembali: new Date().toISOString() }).eq("id", tombol.dataset.kembali);
+  if (error) {
+    pinjamError.textContent = error.message;
+    pinjamError.style.display = "block";
+    tombol.disabled = false;
+  } else loadPinjam();
+});
+pinjamNavBtn.addEventListener("click", showPinjamView);
+pinjamFilter.addEventListener("change", loadPinjam);
+document.getElementById("pinjamRefreshBtn").addEventListener("click", loadPinjam);
 dashboardNavBtn?.addEventListener("click", showDashboardView);
 
 // KIB C tidak memakai sistem pengelompokan otomatis (data KIB C berbasis
