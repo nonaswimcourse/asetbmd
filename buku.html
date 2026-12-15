@@ -92,7 +92,12 @@ async function formPinjam() {
   if (status.error) return console.error(status.error); // peminjaman.sql belum dijalankan
   const s = buat(isi, "section", "", "pinjam");
   buat(s, "h2", "Peminjaman");
-  buat(s, "p", status.data ? "Sedang dipinjam." : "Tersedia. Untuk meminjam, hubungi petugas.", "pesan");
+  let teks = "Tersedia. Untuk meminjam, hubungi petugas.";
+  if (status.data) {
+    const { data: batas } = await db.rpc("batas_kembali", { p_id: id });
+    teks = "Sedang dipinjam." + (batas ? ` Harus kembali paling lambat ${new Date(batas).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}.` : "");
+  }
+  buat(s, "p", teks, "pesan");
 }
 
 function tampilkan(data) {
