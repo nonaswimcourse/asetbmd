@@ -285,13 +285,29 @@ function showLogin() {
   closeMobileSidebar();
 }
 
+const HALAMAN_KEY = "asetbmd_halaman";
+
+function simpanHalaman() {
+  localStorage.setItem(HALAMAN_KEY, currentView === "data" ? `data:${activeKibKey}` : currentView);
+}
+
 function showApp(session) {
+  userEmailLabel.textContent = session.user.email;
+  // Supabase memanggil ini lagi saat tab dibuka kembali / token diperbarui:
+  // kalau aplikasi sudah tampil, jangan pindahkan pengguna dari halamannya.
+  if (appShell.style.display === "flex") return;
+
   loginScreen.style.display = "none";
   appShell.style.display = "flex";
-  userEmailLabel.textContent = session.user.email;
   buildSidebar();
   updateGroupToggleVisibility();
-  showDashboardView();
+  // Setelah refresh, kembali ke halaman terakhir (bukan selalu dashboard).
+  const terakhir = localStorage.getItem(HALAMAN_KEY) || "dashboard";
+  const kib = terakhir.startsWith("data:") ? terakhir.slice(5) : null;
+  if (terakhir === "stiker") showStikerView();
+  else if (terakhir === "pinjam") showPinjamView();
+  else if (kib && KIB_LIST.some((x) => x.key === kib)) openDashboardKib(kib);
+  else showDashboardView();
 }
 
 loginForm.addEventListener("submit", async (e) => {
@@ -354,6 +370,7 @@ function showDashboardView() {
   pinjamView.style.display = "none";
   pinjamNavBtn.classList.remove("active");
   currentView = "dashboard";
+  simpanHalaman();
   dashboardView.style.display = "";
   dataView.style.display = "none";
   stikerView.style.display = "none";
@@ -367,6 +384,7 @@ function showDataView() {
   pinjamView.style.display = "none";
   pinjamNavBtn.classList.remove("active");
   currentView = "data";
+  simpanHalaman();
   dashboardView.style.display = "none";
   dataView.style.display = "";
   stikerView.style.display = "none";
@@ -377,6 +395,7 @@ function showStikerView() {
   pinjamView.style.display = "none";
   pinjamNavBtn.classList.remove("active");
   currentView = "stiker";
+  simpanHalaman();
   dashboardView.style.display = "none";
   dataView.style.display = "none";
   stikerView.style.display = "";
@@ -396,6 +415,7 @@ const pinjamError = document.getElementById("pinjamError");
 
 function showPinjamView() {
   currentView = "pinjam";
+  simpanHalaman();
   dashboardView.style.display = "none";
   dataView.style.display = "none";
   stikerView.style.display = "none";
