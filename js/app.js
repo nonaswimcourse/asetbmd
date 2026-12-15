@@ -350,6 +350,7 @@ function buildSidebar() {
 // ================= VIEW SWITCHING (Data <-> Cetak Stiker) =================
 
 function showDashboardView() {
+  stopPindai();
   pinjamView.style.display = "none";
   pinjamNavBtn.classList.remove("active");
   currentView = "dashboard";
@@ -362,6 +363,7 @@ function showDashboardView() {
 }
 
 function showDataView() {
+  stopPindai();
   pinjamView.style.display = "none";
   pinjamNavBtn.classList.remove("active");
   currentView = "data";
@@ -371,6 +373,7 @@ function showDataView() {
 }
 
 function showStikerView() {
+  stopPindai();
   pinjamView.style.display = "none";
   pinjamNavBtn.classList.remove("active");
   currentView = "stiker";
@@ -437,6 +440,91 @@ pinjamBody.addEventListener("click", async (e) => {
     tombol.disabled = false;
   } else loadPinjam();
 });
+// ---------- scan buku untuk dipinjam / dikembalikan (hanya admin yang login) ----------
+const pindaiBtn = document.getElementById("pindaiBtn");
+const pindaiTeks = document.getElementById("pindaiTeks");
+const pindaiHasil = document.getElementById("pindaiHasil");
+let pemindai = null;
+
+async function stopPindai() {
+  const aktif = pemindai;
+  pemindai = null;
+  pindaiBtn.textContent = "📷 Scan buku";
+  if (!aktif) return;
+  try { await aktif.stop(); aktif.clear(); } catch (e) { console.warn(e); }
+}
+
+pindaiBtn.addEventListener("click", async () => {
+  if (pemindai) return stopPindai();
+  pindaiHasil.textContent = "";
+  try {
+    pemindai = new window.Html5Qrcode("pindaiKamera");
+    pindaiBtn.textContent = "Tutup kamera";
+    await pemindai.start({ facingMode: "environment" }, { fps: 10, qrbox: 220 }, (teks) => {
+      if (!pemindai) return;
+      stopPindai();
+      bukaBuku(teks);
+    });
+  } catch (e) {
+    console.error(e);
+    pemindai = null;
+    pindaiBtn.textContent = "📷 Scan buku";
+    pindaiHasil.textContent = "Kamera tidak bisa dibuka. Izinkan akses kamera dan pastikan web dibuka lewat https.";
+  }
+});
+
+pindaiTeks.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  bukaBuku(pindaiTeks.value);
+  pindaiTeks.value = "";
+});
+
+async function bukaBuku(teks) {
+  let id, kib;
+  try {
+    const q = new URL(teks.trim()).searchParams;
+    id = q.get("id");
+    kib = (q.get("kib") || "e").toLowerCase();
+  } catch { /* bukan alamat stiker */ }
+  if (!id || kib !== "e") return (pindaiHasil.textContent = "Ini bukan stiker buku KIB E.");
+
+  pindaiHasil.textContent = "Mencari buku…";
+  const buku = await supabase.from(KIB_SCHEMAS.E.table).select("judul_buku,nomor_register,ruang").eq("id", id).maybeSingle();
+  const aktif = await supabase.from("peminjaman").select("id,nama_peminjam").eq("aset_id", id).is("tanggal_kembali", null).maybeSingle();
+  if (buku.error || aktif.error) return (pindaiHasil.textContent = `Gagal memuat: ${(buku.error || aktif.error).message}`);
+  if (!buku.data) return (pindaiHasil.textContent = "Buku tidak ditemukan.");
+
+  const b = buku.data;
+  const info = `<p><strong>${escapeHtml(b.judul_buku || "-")}</strong><br>No. Register ${escapeHtml(b.nomor_register || "-")}, ${escapeHtml(b.ruang || "-")}</p>`;
+  pindaiHasil.innerHTML = info + (aktif.data
+    ? `<p>Sedang dipinjam ${escapeHtml(aktif.data.nama_peminjam)}.</p><button class="btn-primary" type="button">Tandai kembali</button>`
+    : `<form class="pindai-baris"><input class="search-input" placeholder="Nama peminjam" aria-label="Nama peminjam" required minlength="2" maxlength="80"><button class="btn-primary">Pinjamkan</button></form>`);
+
+  const selesai = (pesan) => {
+    pindaiHasil.innerHTML = info + `<p>${escapeHtml(pesan)}</p>`;
+    loadPinjam();
+  };
+  const form = pindaiHasil.querySelector("form");
+  if (form) {
+    form.querySelector("input").focus();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      form.querySelector("button").disabled = true;
+      const nama = form.querySelector("input").value.trim();
+      const { data, error } = await supabase.rpc("pinjam_buku", { p_id: id, p_nama: nama });
+      selesai(!error && data === "ok" ? `Tersimpan. Dipinjam oleh ${nama}.`
+        : data === "dipinjam" ? "Buku ini sudah dipinjam." : "Gagal menyimpan. Scan ulang dan coba lagi.");
+    };
+  } else {
+    pindaiHasil.querySelector("button").onclick = async (e) => {
+      e.target.disabled = true;
+      const { error } = await supabase.from("peminjaman")
+        .update({ tanggal_kembali: new Date().toISOString() }).eq("id", aktif.data.id);
+      selesai(error ? `Gagal: ${error.message}` : "Buku sudah dikembalikan.");
+    };
+  }
+}
+
 pinjamNavBtn.addEventListener("click", showPinjamView);
 pinjamFilter.addEventListener("change", loadPinjam);
 document.getElementById("pinjamRefreshBtn").addEventListener("click", loadPinjam);
