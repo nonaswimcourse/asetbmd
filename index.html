@@ -72,6 +72,9 @@
         <button class="sidebar-item" id="stikerNavBtn">
           <span class="sidebar-letter">🏷️</span><span>Cetak Stiker</span>
         </button>
+        <button class="sidebar-item" id="pinjamNavBtn">
+          <span class="sidebar-letter">📖</span><span>Peminjaman</span>
+        </button>
       </nav>
       <div class="sidebar-footer">
         <div class="muted small" id="userEmailLabel"></div>
@@ -121,6 +124,25 @@
             </div>
           </div>
         </section>
+      </div>
+
+      <div id="pinjamView" style="display:none">
+        <div class="table-header">
+          <div><h2>Peminjaman Buku</h2><p class="muted">Tercatat dari hasil scan stiker buku.</p></div>
+          <div class="toolbar">
+            <select id="pinjamFilter" class="filter-select" aria-label="Status peminjaman">
+              <option value="aktif">Belum kembali</option><option value="">Semua riwayat</option>
+            </select>
+            <button class="btn-secondary" id="pinjamRefreshBtn">↻ Perbarui</button>
+          </div>
+        </div>
+        <div id="pinjamError" class="error-box" style="display:none"></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Nama Peminjam</th><th>Judul Buku</th><th>No. Register</th><th>Ruang</th><th>Tgl Pinjam</th><th>Tgl Kembali</th><th>Aksi</th></tr></thead>
+            <tbody id="pinjamBody"></tbody>
+          </table>
+        </div>
       </div>
 
       <div id="dataView">

@@ -40,6 +40,13 @@
   dialog { border:0; padding:0; background:none; max-width:94vw; max-height:94vh; }
   dialog img { display:block; max-width:94vw; max-height:90vh; }
   dialog::backdrop { background:rgba(6,14,38,.9); }
+  .pinjam { padding-bottom:36px; }
+  .pinjam label { display:block; margin-bottom:6px; color:var(--redup); }
+  .pinjam input, .pinjam form button { width:100%; padding:12px 14px; border-radius:8px; font:inherit; }
+  .pinjam input { border:1px solid #b9c1d6; margin-bottom:10px; }
+  .pinjam form button { border:0; background:var(--navy); color:#fff; font-weight:600; cursor:pointer; }
+  .pinjam form button:disabled { opacity:.6; }
+  .pesan { margin:8px 0 0; font-weight:600; }
   :focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
 </style>
 </head>
@@ -82,6 +89,39 @@ if (error || !data) {
     else if (hasil.data) data.jumlah_buku = `${hasil.data} eksemplar`;
   }
   tampilkan(data);
+  if (kib === "e" && data.judul_buku) await formPinjam();
+}
+
+async function formPinjam() {
+  const status = await db.rpc("sedang_dipinjam", { p_id: id });
+  if (status.error) return console.error(status.error); // peminjaman.sql belum dijalankan
+  const s = buat(isi, "section", "", "pinjam");
+  buat(s, "h2", "Peminjaman");
+  if (status.data) return buat(s, "p", "Buku ini sedang dipinjam.", "pesan");
+
+  const form = buat(s, "form");
+  const label = buat(form, "label", "Nama peminjam");
+  label.htmlFor = "nama";
+  const input = buat(form, "input");
+  Object.assign(input, { id: "nama", required: true, minLength: 2, maxLength: 80, autocomplete: "name" });
+  const tombol = buat(form, "button", "Pinjam buku");
+  const pesan = buat(s, "p", "", "pesan");
+  pesan.setAttribute("role", "status");
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    tombol.disabled = true;
+    const { data: hasil, error } = await db.rpc("pinjam_buku", { p_id: id, p_nama: input.value });
+    if (error || (hasil !== "ok" && hasil !== "dipinjam")) {
+      pesan.textContent = hasil === "nama" ? "Isi nama minimal 2 huruf." : "Peminjaman gagal disimpan. Coba lagi.";
+      tombol.disabled = false;
+      return;
+    }
+    form.remove();
+    const tanggal = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+    pesan.textContent = hasil === "ok"
+      ? `Tersimpan. Dipinjam oleh ${input.value.trim()} pada ${tanggal}.`
+      : "Buku ini sedang dipinjam.";
+  };
 }
 
 function tampilkan(data) {
