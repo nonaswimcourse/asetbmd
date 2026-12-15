@@ -423,7 +423,7 @@ async function loadPinjam() {
   pinjamBody.innerHTML = data.map((r) => `<tr>
     ${[r.nama_peminjam, r.judul || "-", r.nomor_register || "-", r.ruang || "-", tgl(r.tanggal_pinjam), tgl(r.batas_kembali) + (terlambat(r) ? " (terlambat)" : ""), tgl(r.tanggal_kembali)]
       .map((v) => `<td>${escapeHtml(v)}</td>`).join("")}
-    <td>${r.tanggal_kembali ? "Sudah kembali" : `<button class="btn-secondary small" data-kembali="${r.id}">Tandai kembali</button>`}</td>
+    <td>${r.tanggal_kembali ? "✔ Sudah kembali" : `<button class="btn-secondary small" data-kembali="${r.id}">Tandai kembali</button>`}</td>
   </tr>`).join("");
 }
 
@@ -525,7 +525,7 @@ async function bukaBuku(teks) {
       e.target.disabled = true;
       const { error } = await supabase.from("peminjaman")
         .update({ tanggal_kembali: new Date().toISOString() }).eq("id", aktif.data.id);
-      selesai(error ? `Gagal: ${error.message}` : "Buku sudah dikembalikan.");
+      selesai(error ? `Gagal: ${error.message}` : `Buku sudah dikembalikan pada ${tgl(Date.now())}.`);
     };
   }
 }
