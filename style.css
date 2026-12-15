@@ -660,3 +660,14 @@ button:disabled { opacity: .58; cursor: not-allowed !important; }
 .rekap-bar-area b { font-size:.72rem; }
 .rekap-bar-area i { width:100%; max-width:56px; border-radius:8px 8px 0 0; background:linear-gradient(var(--brand-blue),var(--brand-navy)); }
 .rekap-col small { color:var(--text-muted); font-size:.7rem; font-weight:400; }
+
+/* "Fitur Lain" menempel tepat di bawah KIB E; footer tetap di dasar sidebar. */
+.sidebar { overflow-y:auto; }
+.sidebar .sidebar-nav { flex:0 0 auto; overflow:visible; }
+.sidebar-footer { margin-top:auto; }
+
+/* pemindai peminjaman */
+.pindai { margin-bottom:1rem; display:flex; flex-direction:column; gap:.7rem; }
+.pindai-baris { display:flex; flex-wrap:wrap; gap:.5rem; }
+.pindai-baris input { flex:1; min-width:200px; }
+#pindaiKamera { max-width:360px; }
