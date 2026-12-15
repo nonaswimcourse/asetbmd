@@ -407,9 +407,10 @@ function showPinjamView() {
 }
 
 async function loadPinjam() {
-  const pesan = (teks) => (pinjamBody.innerHTML = `<tr><td class="muted center" colspan="8">${teks}</td></tr>`);
+  const pesan = (teks) => (pinjamBody.innerHTML = `<tr><td class="muted center" colspan="9">${teks}</td></tr>`);
   pinjamError.style.display = "none";
   pesan("Memuat data…");
+  perbaruiPilihan();
   const { data, error } = await fetchAllRows(() => {
     const q = supabase.from("peminjaman").select("*").order("tanggal_pinjam", { ascending: false }).order("id");
     return pinjamFilter.value ? q.is("tanggal_kembali", null) : q;
@@ -424,7 +425,12 @@ async function loadPinjam() {
     ${[r.nama_peminjam, r.judul || "-", r.nomor_register || "-", r.ruang || "-", tgl(r.tanggal_pinjam), tgl(r.batas_kembali) + (terlambat(r) ? " (terlambat)" : ""), tgl(r.tanggal_kembali)]
       .map((v) => `<td>${escapeHtml(v)}</td>`).join("")}
     <td>${r.tanggal_kembali ? "✔ Sudah kembali" : `<button class="btn-secondary small" data-kembali="${r.id}">Tandai kembali</button>`}</td>
+    <td style="white-space:nowrap">
+      <input type="checkbox" data-pilih="${r.id}" aria-label="Pilih data ${escapeHtml(r.nama_peminjam)}" />
+      <button class="btn-secondary small" data-hapus="${r.id}" title="Hapus" aria-label="Hapus data ${escapeHtml(r.nama_peminjam)}">🗑️</button>
+    </td>
   </tr>`).join("");
+  perbaruiPilihan();
 }
 
 pinjamBody.addEventListener("click", async (e) => {
@@ -530,6 +536,46 @@ async function bukaBuku(teks) {
   }
 }
 
+// ---------- hapus data peminjaman ----------
+const pinjamSemua = document.getElementById("pinjamSemua");
+const pinjamHapusBtn = document.getElementById("pinjamHapusBtn");
+const idTerpilih = () => [...pinjamBody.querySelectorAll("[data-pilih]:checked")].map((c) => c.dataset.pilih);
+
+function perbaruiPilihan() {
+  const jumlah = idTerpilih().length;
+  const semua = pinjamBody.querySelectorAll("[data-pilih]").length;
+  pinjamSemua.checked = semua > 0 && jumlah === semua;
+  pinjamHapusBtn.disabled = jumlah === 0;
+  pinjamHapusBtn.textContent = jumlah ? `🗑️ Hapus terpilih (${jumlah})` : "🗑️ Hapus terpilih";
+}
+
+async function hapusPinjam(ids) {
+  if (!ids.length) return;
+  if (!window.confirm(`Hapus ${ids.length} data peminjaman? Data tidak bisa dikembalikan. Buku yang belum kembali akan dianggap tersedia lagi.`)) return;
+  pinjamError.style.display = "none";
+  // Dipecah per 200 supaya alamat permintaan tidak kepanjangan.
+  for (let i = 0; i < ids.length; i += 200) {
+    const { error } = await supabase.from("peminjaman").delete().in("id", ids.slice(i, i + 200));
+    if (error) {
+      await loadPinjam();
+      pinjamError.textContent = `Gagal menghapus: ${error.message}`;
+      pinjamError.style.display = "block";
+      return;
+    }
+  }
+  loadPinjam();
+}
+
+pinjamSemua.addEventListener("change", () => {
+  pinjamBody.querySelectorAll("[data-pilih]").forEach((c) => (c.checked = pinjamSemua.checked));
+  perbaruiPilihan();
+});
+pinjamBody.addEventListener("change", perbaruiPilihan);
+pinjamBody.addEventListener("click", (e) => {
+  const tombol = e.target.closest("[data-hapus]");
+  if (tombol) hapusPinjam([tombol.dataset.hapus]);
+});
+pinjamHapusBtn.addEventListener("click", () => hapusPinjam(idTerpilih()));
 pinjamNavBtn.addEventListener("click", showPinjamView);
 pinjamFilter.addEventListener("change", loadPinjam);
 document.getElementById("pinjamRefreshBtn").addEventListener("click", loadPinjam);
