@@ -67,13 +67,20 @@ const buat = (induk, tag, teks, kelas) => {
 const params = new URLSearchParams(location.search);
 const id = params.get("id");
 const kib = (params.get("kib") || "e").toLowerCase(); // stiker lama tanpa "kib" = KIB E
-const { data, error } = await createClient(SUPABASE_URL, SUPABASE_ANON_KEY).rpc("info_aset", { p_kib: kib, p_id: id });
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const { data, error } = await db.rpc("info_aset", { p_kib: kib, p_id: id });
 
 isi.textContent = "";
 if (error || !data) {
   buat(isi, "p", error ? "Gagal memuat data. Periksa koneksi lalu muat ulang halaman." : "Data barang tidak ditemukan.", "status");
   if (error) console.error(error);
 } else {
+  // Jumlah eksemplar berjudul sama (fungsi di jumlah_buku.sql). Kalau gagal, barisnya disembunyikan.
+  if (kib === "e" && data.judul_buku) {
+    const hasil = await db.rpc("jumlah_buku", { p_id: id });
+    if (hasil.error) console.error(hasil.error);
+    else if (hasil.data) data.jumlah_buku = `${hasil.data} eksemplar`;
+  }
   tampilkan(data);
 }
 
@@ -136,7 +143,7 @@ function tampilkan(data) {
   const terisi = fields.filter((f) => data[f.key] && !lewati.includes(f.key));
   // Buku: cukup lima keterangan ini, urut, tanpa data inventaris.
   const info = buku
-    ? [["pengarang", "Penulis"], ["ukuran", "Ukuran"], ["penerbit", "Penerbit"], ["isbn", "ISBN"], ["ruang", "Ruang"]]
+    ? [["pengarang", "Penulis"], ["ukuran", "Ukuran"], ["penerbit", "Penerbit"], ["isbn", "ISBN"], ["ruang", "Ruang"], ["jumlah_buku", "Jumlah Buku"]]
         .filter(([key]) => data[key])
         .map(([key, label]) => ({ key, label }))
     : [];
