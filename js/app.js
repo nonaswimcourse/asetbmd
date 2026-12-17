@@ -14,7 +14,7 @@ let pendingPhotoFiles = {};
 
 // ---------- state ----------
 let activeKibKey = "A";
-let currentView = "dashboard"; // "dashboard" | "data" | "stiker"
+let currentView = "dashboard"; // "dashboard" | "data" | "stiker" | "pinjam" | "pegawai"
 let page = 0;
 let search = "";
 let totalCount = 0;
@@ -308,6 +308,7 @@ function showApp(session) {
   const kib = terakhir.startsWith("data:") ? terakhir.slice(5) : null;
   if (terakhir === "stiker") showStikerView();
   else if (terakhir === "pinjam") showPinjamView();
+  else if (terakhir === "pegawai") showPegawaiView();
   else if (kib && KIB_LIST.some((x) => x.key === kib)) openDashboardKib(kib);
   else showDashboardView();
 }
@@ -342,6 +343,11 @@ function buildSidebar() {
   dashBtn.innerHTML = `<span class="sidebar-letter">⌂</span><span>Dashboard</span>`;
   dashBtn.addEventListener("click", showDashboardView);
   sidebarNav.appendChild(dashBtn);
+  const pegawaiBtn = document.createElement("button");
+  pegawaiBtn.className = "sidebar-item" + (currentView === "pegawai" ? " active" : "");
+  pegawaiBtn.innerHTML = `<span class="sidebar-letter">👥</span><span>Pegawai</span>`;
+  pegawaiBtn.addEventListener("click", showPegawaiView);
+  sidebarNav.appendChild(pegawaiBtn);
   KIB_LIST.forEach((s) => {
     const btn = document.createElement("button");
     btn.className = "sidebar-item" + (currentView === "data" && s.key === activeKibKey ? " active" : "");
@@ -370,6 +376,7 @@ function buildSidebar() {
 function showDashboardView() {
   stopPindai();
   pinjamView.style.display = "none";
+  pegawaiView.style.display = "none";
   pinjamNavBtn.classList.remove("active");
   currentView = "dashboard";
   simpanHalaman();
@@ -384,6 +391,7 @@ function showDashboardView() {
 function showDataView() {
   stopPindai();
   pinjamView.style.display = "none";
+  pegawaiView.style.display = "none";
   pinjamNavBtn.classList.remove("active");
   currentView = "data";
   simpanHalaman();
@@ -395,6 +403,7 @@ function showDataView() {
 function showStikerView() {
   stopPindai();
   pinjamView.style.display = "none";
+  pegawaiView.style.display = "none";
   pinjamNavBtn.classList.remove("active");
   currentView = "stiker";
   simpanHalaman();
@@ -421,6 +430,7 @@ function showPinjamView() {
   dashboardView.style.display = "none";
   dataView.style.display = "none";
   stikerView.style.display = "none";
+  pegawaiView.style.display = "none";
   pinjamView.style.display = "";
   buildSidebar();
   pinjamNavBtn.classList.add("active");
@@ -557,6 +567,184 @@ async function bukaBuku(teks) {
     };
   }
 }
+
+
+// ================= PEGAWAI =================
+const pegawaiView = document.getElementById("pegawaiView");
+const pegawaiBody = document.getElementById("pegawaiBody");
+const pegawaiError = document.getElementById("pegawaiError");
+const pegawaiCari = document.getElementById("pegawaiCari");
+const pegawaiSemua = document.getElementById("pegawaiSemua");
+const pegawaiHapusBtn = document.getElementById("pegawaiHapusBtn");
+const pegawaiModalOverlay = document.getElementById("pegawaiModalOverlay");
+const pegawaiForm = document.getElementById("pegawaiForm");
+const pegawaiFormError = document.getElementById("pegawaiFormError");
+const JABATAN_WARNA = { "Kepala Sekolah": "#0b6fd1", "Pengurus Barang Pembantu": "#3d95e6", Guru: "#2f9e6b", "Tata Usaha": "#8a5cd6" };
+let pegawaiData = [];
+let pegawaiPilih = new Set();
+let pegawaiEditId = null;
+let pegawaiMenuId = null;
+
+function showPegawaiView() {
+  stopPindai();
+  currentView = "pegawai";
+  simpanHalaman();
+  dashboardView.style.display = "none";
+  dataView.style.display = "none";
+  stikerView.style.display = "none";
+  pinjamView.style.display = "none";
+  pinjamNavBtn.classList.remove("active");
+  pegawaiView.style.display = "";
+  buildSidebar();
+  closeMobileSidebar();
+  loadPegawai();
+}
+
+async function loadPegawai() {
+  pegawaiError.style.display = "none";
+  pegawaiBody.innerHTML = `<tr><td class="muted center" colspan="7">Memuat data…</td></tr>`;
+  const { data, error } = await fetchAllRows(() => supabase.from("pegawai").select("*").order("created_at", { ascending: false }).order("id"));
+  if (error) {
+    pegawaiError.textContent = `Gagal memuat: ${error.message}. Pastikan pegawai.sql sudah dijalankan.`;
+    pegawaiError.style.display = "block";
+    pegawaiData = [];
+    pegawaiBody.innerHTML = `<tr><td class="muted center" colspan="7">Data tidak tersedia.</td></tr>`;
+    return;
+  }
+  pegawaiData = data;
+  pegawaiPilih = new Set([...pegawaiPilih].filter((id) => data.some((r) => String(r.id) === id)));
+  renderPegawai();
+}
+
+function pegawaiTersaring() {
+  const k = pegawaiCari.value.trim().toLowerCase();
+  return pegawaiData.filter((r) => !k || [r.nama_lengkap, r.nip, r.jabatan, r.no_telepon].join(" ").toLowerCase().includes(k));
+}
+
+function renderPegawai() {
+  const L = pegawaiTersaring();
+  document.getElementById("pegawaiJumlah").textContent = `Ditemukan ${L.length} data`;
+  if (!L.length) {
+    pegawaiBody.innerHTML = `<tr><td class="muted center" colspan="7">Tidak ada data lagi.</td></tr>`;
+  } else {
+    pegawaiBody.innerHTML = L.map((r) => {
+      const id = String(r.id);
+      return `<tr>
+      <td><input type="checkbox" data-pg-pilih="${id}" ${pegawaiPilih.has(id) ? "checked" : ""} aria-label="Pilih ${escapeHtml(r.nama_lengkap)}" /></td>
+      <td><b>${escapeHtml(r.nama_lengkap)}</b></td>
+      <td class="muted">${escapeHtml(r.nip || "-")}</td>
+      <td><span class="pegawai-badge" style="background:${JABATAN_WARNA[r.jabatan] || "#3d95e6"}">${escapeHtml(r.jabatan || "-")}</span></td>
+      <td class="muted">${escapeHtml(r.no_telepon || "-")}</td>
+      <td class="muted">${escapeHtml(formatTglPendek(r.created_at))}</td>
+      <td class="pegawai-aksi"><button class="icon-btn" data-pg-menu="${id}" aria-label="Aksi ${escapeHtml(r.nama_lengkap)}" aria-haspopup="menu">⋮</button>
+        ${pegawaiMenuId === id ? `<div class="pegawai-menu" role="menu"><button role="menuitem" data-pg-edit="${id}">✏️ Edit</button><button role="menuitem" data-pg-hapus="${id}">🗑️ Hapus</button></div>` : ""}</td>
+    </tr>`;
+    }).join("");
+  }
+  pegawaiSemua.checked = L.length > 0 && L.every((r) => pegawaiPilih.has(String(r.id)));
+  pegawaiHapusBtn.style.display = pegawaiPilih.size ? "" : "none";
+  pegawaiHapusBtn.textContent = `🗑️ Hapus Terpilih (${pegawaiPilih.size})`;
+}
+
+const formatTglPendek = (v) => (v ? new Date(v).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "-");
+
+pegawaiBody.addEventListener("click", (e) => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.pgMenu) {
+    pegawaiMenuId = pegawaiMenuId === t.dataset.pgMenu ? null : t.dataset.pgMenu;
+    return renderPegawai();
+  }
+  if (t.dataset.pgEdit) return bukaFormPegawai(t.dataset.pgEdit);
+  if (t.dataset.pgHapus) { pegawaiMenuId = null; return hapusPegawai([t.dataset.pgHapus]); }
+});
+pegawaiBody.addEventListener("change", (e) => {
+  const c = e.target.closest("[data-pg-pilih]");
+  if (!c) return;
+  c.checked ? pegawaiPilih.add(c.dataset.pgPilih) : pegawaiPilih.delete(c.dataset.pgPilih);
+  renderPegawai();
+});
+document.addEventListener("click", (e) => {
+  if (pegawaiMenuId && !e.target.closest(".pegawai-aksi")) { pegawaiMenuId = null; renderPegawai(); }
+});
+pegawaiSemua.addEventListener("change", () => {
+  pegawaiTersaring().forEach((r) => (pegawaiSemua.checked ? pegawaiPilih.add(String(r.id)) : pegawaiPilih.delete(String(r.id))));
+  renderPegawai();
+});
+pegawaiCari.addEventListener("input", renderPegawai);
+pegawaiHapusBtn.addEventListener("click", () => hapusPegawai([...pegawaiPilih]));
+document.getElementById("pegawaiTambahBtn").addEventListener("click", () => bukaFormPegawai(null));
+
+async function hapusPegawai(ids) {
+  if (!ids.length) return;
+  if (!window.confirm(`Hapus ${ids.length} data pegawai? Data tidak bisa dikembalikan.`)) return;
+  pegawaiError.style.display = "none";
+  const { error } = await supabase.from("pegawai").delete().in("id", ids);
+  if (error) {
+    pegawaiError.textContent = `Gagal menghapus: ${error.message}`;
+    pegawaiError.style.display = "block";
+    return;
+  }
+  ids.forEach((id) => pegawaiPilih.delete(String(id)));
+  loadPegawai();
+}
+
+function bukaFormPegawai(id) {
+  pegawaiMenuId = null;
+  pegawaiEditId = id;
+  const r = id ? pegawaiData.find((x) => String(x.id) === String(id)) : null;
+  document.getElementById("pegawaiModalTitle").textContent = r ? "Edit Pegawai" : "Tambah Pegawai";
+  document.getElementById("pgNama").value = r?.nama_lengkap || "";
+  document.getElementById("pgNip").value = r?.nip || "";
+  document.getElementById("pgTelp").value = r?.no_telepon || "";
+  const sel = document.getElementById("pgJabatan");
+  const jab = r?.jabatan || "Guru";
+  if (![...sel.options].some((o) => o.value === jab)) sel.add(new Option(jab, jab));
+  sel.value = jab;
+  pegawaiFormError.style.display = "none";
+  renderPegawai();
+  pegawaiModalOverlay.style.display = "flex";
+  document.getElementById("pgNama").focus();
+}
+function tutupFormPegawai() { pegawaiModalOverlay.style.display = "none"; }
+document.getElementById("pegawaiModalClose").addEventListener("click", tutupFormPegawai);
+document.getElementById("pegawaiBatalBtn").addEventListener("click", tutupFormPegawai);
+pegawaiModalOverlay.addEventListener("click", (e) => { if (e.target === pegawaiModalOverlay) tutupFormPegawai(); });
+
+pegawaiForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const baris = {
+    nama_lengkap: document.getElementById("pgNama").value.trim(),
+    nip: document.getElementById("pgNip").value.trim() || null,
+    no_telepon: document.getElementById("pgTelp").value.trim() || null,
+    jabatan: document.getElementById("pgJabatan").value,
+  };
+  const btn = document.getElementById("pegawaiSimpanBtn");
+  btn.disabled = true;
+  const { error } = pegawaiEditId
+    ? await supabase.from("pegawai").update(baris).eq("id", pegawaiEditId)
+    : await supabase.from("pegawai").insert(baris);
+  btn.disabled = false;
+  if (error) {
+    pegawaiFormError.textContent = `Gagal menyimpan: ${error.message}`;
+    pegawaiFormError.style.display = "block";
+    return;
+  }
+  tutupFormPegawai();
+  loadPegawai();
+});
+
+document.getElementById("pegawaiExportBtn").addEventListener("click", () => {
+  const rows = pegawaiTersaring().map((r) => ({
+    "Nama Lengkap": r.nama_lengkap, NIP: r.nip || "", Jabatan: r.jabatan || "",
+    "No. Telepon": r.no_telepon || "", "Tanggal Dibuat": formatTglPendek(r.created_at),
+  }));
+  if (!rows.length) return;
+  const ws = window.XLSX.utils.json_to_sheet(rows);
+  const wb = window.XLSX.utils.book_new();
+  window.XLSX.utils.book_append_sheet(wb, ws, "Pegawai");
+  window.XLSX.writeFile(wb, "pegawai.xlsx");
+});
 
 // ---------- hapus data peminjaman ----------
 const pinjamSemua = document.getElementById("pinjamSemua");
