@@ -701,6 +701,10 @@ function bukaFormPegawai(id) {
   const jab = r?.jabatan || "Guru";
   if (![...sel.options].some((o) => o.value === jab)) sel.add(new Option(jab, jab));
   sel.value = jab;
+  const tgl = document.getElementById("pgTanggal");
+  const d = r?.created_at ? new Date(r.created_at) : new Date();
+  // tanggal lokal (bukan UTC) dalam format YYYY-MM-DD
+  tgl.value = tgl.defaultValue = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
   pegawaiFormError.style.display = "none";
   renderPegawai();
   pegawaiModalOverlay.style.display = "flex";
@@ -719,6 +723,9 @@ pegawaiForm.addEventListener("submit", async (e) => {
     no_telepon: document.getElementById("pgTelp").value.trim() || null,
     jabatan: document.getElementById("pgJabatan").value,
   };
+  // created_at hanya dikirim bila tanggalnya diubah, supaya jam aslinya tidak hilang
+  const tgl = document.getElementById("pgTanggal");
+  if (tgl.value && tgl.value !== tgl.defaultValue) baris.created_at = new Date(`${tgl.value}T12:00:00`).toISOString();
   const btn = document.getElementById("pegawaiSimpanBtn");
   btn.disabled = true;
   const { error } = pegawaiEditId
@@ -2074,6 +2081,25 @@ confirmDeleteBtn.addEventListener("click", async () => {
   loadData();
 });
 
+// Penandatangan KIB diambil dari menu Pegawai setiap kali export.
+// Bila satu jabatan diisi lebih dari satu orang, dipakai data yang paling baru ditambahkan.
+async function ambilPejabat() {
+  const { data, error } = await fetchAllRows(() => supabase.from("pegawai").select("*").order("created_at", { ascending: false }).order("id"));
+  if (error) throw new Error("Data pegawai gagal dimuat: " + error.message);
+  const cari = (jabatan) => (data || []).find((r) => r.jabatan === jabatan);
+  const kepala = cari("Kepala Sekolah");
+  const pengurus = cari("Pengurus Barang Pembantu");
+  const kosong = [!kepala && "Kepala Sekolah", !pengurus && "Pengurus Barang Pembantu"].filter(Boolean);
+  if (kosong.length) alert(`Belum ada pegawai dengan jabatan ${kosong.join(" dan ")}. Tanda tangannya akan dikosongkan.`);
+  const titik = "..............................";
+  return {
+    kepalaNama: kepala?.nama_lengkap || titik,
+    kepalaNip: kepala?.nip || "-",
+    pengurusNama: pengurus?.nama_lengkap || titik,
+    pengurusNip: pengurus?.nip || "-",
+  };
+}
+
 // ================= EXPORT EXCEL =================
 
 exportExcelBtn.addEventListener("click", async () => {
@@ -2084,7 +2110,7 @@ exportExcelBtn.addEventListener("click", async () => {
 
   if (schema.key === "E") {
     try {
-      await exportKibExcel(schema, data || [], { ruangChoice: exportRuangSelect.value, tahun: kibFilterTahun });
+      await exportKibExcel(schema, data || [], { ruangChoice: exportRuangSelect.value, tahun: kibFilterTahun, pejabat: await ambilPejabat() });
     } catch (err) {
       alert("Gagal membuat Excel: " + err.message);
     }
@@ -2114,7 +2140,7 @@ exportPdfBtn.addEventListener("click", async () => {
   const data = filterByKibTahun(schema, allData);
   if (schema.key === "E") {
     try {
-      exportKibPdf(schema, data || [], { ruangChoice: exportRuangSelect.value, tahun: kibFilterTahun });
+      exportKibPdf(schema, data || [], { ruangChoice: exportRuangSelect.value, tahun: kibFilterTahun, pejabat: await ambilPejabat() });
     } catch (err) {
       alert("Gagal membuat PDF: " + err.message);
     }

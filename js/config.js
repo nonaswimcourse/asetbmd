@@ -8,7 +8,8 @@ export const SUPABASE_ANON_KEY = "sb_publishable_UCyA3iBjDS0IBHR_M0ZY0A_oneM_MOo
 export const PHOTO_BUCKET = "aset-foto";
 
 // Data tetap untuk kop & tanda tangan hasil export Excel/PDF KIB E
-// (Kartu Inventaris Barang). Ubah di sini kalau pejabat/unit berganti.
+// (Kartu Inventaris Barang). Ubah di sini kalau unit berganti.
+// Nama & NIP penandatangan diambil dari menu Pegawai di web.
 export const KIB_EXPORT_INFO = {
   provinsi: "JAWA TENGAH",
   kabupaten: "BREBES",
@@ -18,9 +19,5 @@ export const KIB_EXPORT_INFO = {
   kodeLokasi: "12.11.09.01.01.23.07.42",
   tempat: "Tanjung",
   kepalaJabatan: ["KEPALA SD NEGERI TANJUNG 03", "Selaku Kuasa Pengguna Barang"],
-  kepalaNama: "Lili Varidah, S.Pd.I",
-  kepalaNip: "196802212006042004",
   pengurusJabatan: "Pengurus Barang Pembantu",
-  pengurusNama: "Wahyu Riski Maulana, S.Pd.",
-  pengurusNip: "199608032022211003",
 };

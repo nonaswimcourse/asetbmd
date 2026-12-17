@@ -139,7 +139,8 @@ const COLS = [
 
 // ---------- PDF ----------
 
-export function exportKibPdf(schema, rows, { ruangChoice = RUANG_SEMUA, tahun = "" } = {}) {
+export function exportKibPdf(schema, rows, { ruangChoice = RUANG_SEMUA, tahun = "", pejabat = {} } = {}) {
+  const TTD = { ...INFO, ...pejabat }; // nama & NIP dari menu Pegawai
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
@@ -229,11 +230,11 @@ export function exportKibPdf(schema, rows, { ruangChoice = RUANG_SEMUA, tahun = 
     doc.text(INFO.pengurusJabatan, rx, y + 24, { align: "center" });
     const ny = y + 24 + 38;
     doc.setFont("helvetica", "bold");
-    doc.text(INFO.kepalaNama, lx, ny, { align: "center" });
-    doc.text(INFO.pengurusNama, rx, ny, { align: "center" });
+    doc.text(TTD.kepalaNama, lx, ny, { align: "center" });
+    doc.text(TTD.pengurusNama, rx, ny, { align: "center" });
     doc.setFont("helvetica", "normal");
-    doc.text(`NIP. ${INFO.kepalaNip}`, lx, ny + 12, { align: "center" });
-    doc.text(`NIP. ${INFO.pengurusNip}`, rx, ny + 12, { align: "center" });
+    doc.text(`NIP. ${TTD.kepalaNip}`, lx, ny + 12, { align: "center" });
+    doc.text(`NIP. ${TTD.pengurusNip}`, rx, ny + 12, { align: "center" });
 
     ranges.push({ start: startPage, end: doc.internal.getNumberOfPages(), ruang: sec.ruang });
   });
@@ -284,7 +285,8 @@ function qrPngBase64(text) {
   return canvas.toDataURL("image/png");
 }
 
-export async function exportKibExcel(schema, rows, { ruangChoice = RUANG_SEMUA, tahun = "" } = {}) {
+export async function exportKibExcel(schema, rows, { ruangChoice = RUANG_SEMUA, tahun = "", pejabat = {} } = {}) {
+  const TTD = { ...INFO, ...pejabat }; // nama & NIP dari menu Pegawai
   const ExcelJS = window.ExcelJS;
   const wb = new ExcelJS.Workbook();
   const used = new Set();
@@ -398,10 +400,10 @@ export async function exportKibExcel(schema, rows, { ruangChoice = RUANG_SEMUA, 
     INFO.kepalaJabatan.forEach((t, i) => put(`B${r + 1 + i}:G${r + 1 + i}`, t));
     put(`J${r + 2}:P${r + 2}`, INFO.pengurusJabatan);
     const ny = r + 6;
-    put(`B${ny}:G${ny}`, INFO.kepalaNama, true);
-    put(`J${ny}:P${ny}`, INFO.pengurusNama, true);
-    put(`B${ny + 1}:G${ny + 1}`, `NIP. ${INFO.kepalaNip}`);
-    put(`J${ny + 1}:P${ny + 1}`, `NIP. ${INFO.pengurusNip}`);
+    put(`B${ny}:G${ny}`, TTD.kepalaNama, true);
+    put(`J${ny}:P${ny}`, TTD.pengurusNama, true);
+    put(`B${ny + 1}:G${ny + 1}`, `NIP. ${TTD.kepalaNip}`);
+    put(`J${ny + 1}:P${ny + 1}`, `NIP. ${TTD.pengurusNip}`);
 
     // QR di kiri bawah
     const imgId = wb.addImage({ base64: qrPngBase64(qrText(schema, sec.ruang)), extension: "png" });
