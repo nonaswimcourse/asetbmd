@@ -10,6 +10,8 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <!-- SheetJS: baca/tulis Excel -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- ExcelJS: ekspor Excel berformat (KIB E) -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <!-- jsPDF + autotable: ekspor PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -168,6 +170,9 @@
             <button class="btn-secondary" id="groupToggleBtn">🗂 Tampilan Kelompok: Aktif</button>
             <button class="btn-primary" id="addBtn">+ Tambah Data</button>
             <button class="btn-secondary" id="refreshBtn" title="Muat ulang data">↻</button>
+            <select id="exportRuangSelect" class="filter-select" aria-label="Ruang / Kelas untuk export" title="Pilih ruang/kelas yang diexport" style="display:none">
+              <option value="">Export: Semua Ruang</option>
+            </select>
             <button class="btn-secondary" id="exportExcelBtn">⬇ Excel</button>
             <button class="btn-secondary" id="exportPdfBtn">⬇ PDF</button>
             <label class="btn-secondary file-label">
