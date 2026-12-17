@@ -1,6 +1,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, PHOTO_BUCKET } from "./config.js";
 import { KIB_SCHEMAS, KIB_LIST, emptyRecord } from "./schemas.js";
 import { BREBES_LOGO_DATA_URL, SCHOOL_LOGO_DATA_URL } from "./logo.js";
+import { exportKibExcel, exportKibPdf, RUANG_SEMUA, RUANG_PER } from "./export-kib.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -131,6 +132,7 @@ const groupToggleBtn = document.getElementById("groupToggleBtn");
 const addBtn = document.getElementById("addBtn");
 const exportExcelBtn = document.getElementById("exportExcelBtn");
 const exportPdfBtn = document.getElementById("exportPdfBtn");
+const exportRuangSelect = document.getElementById("exportRuangSelect");
 const importFileInput = document.getElementById("importFileInput");
 const errorBox = document.getElementById("errorBox");
 const tableHeadRow = document.getElementById("tableHeadRow");
@@ -840,10 +842,12 @@ async function refreshKibYearOptions(schema) {
     kibFilterKey = schema.key;
     kibFilterTahun = "";
   }
+  const hasRuang = schema.key === "E" && schema.fields.some((f) => f.key === "ruang");
   const { data, error } = await fetchAllRows(() =>
-    supabase.from(schema.table).select(schema.yearField).order("id")
+    supabase.from(schema.table).select(hasRuang ? `${schema.yearField},ruang` : schema.yearField).order("id")
   );
   if (error) return;
+  refreshExportRuangOptions(hasRuang, data);
   const years = new Set(data.map((r) => String(getRecordYear(schema, r))).filter(Boolean));
   if (!years.has(kibFilterTahun)) kibFilterTahun = "";
   filterTahunSelect.innerHTML =
@@ -853,6 +857,21 @@ async function refreshKibYearOptions(schema) {
       .map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`)
       .join("");
   filterTahunSelect.value = kibFilterTahun;
+}
+
+// Pilihan ruang/kelas untuk export KIB E: semua (gabungan), per ruang (dipisah), atau satu ruang.
+function refreshExportRuangOptions(hasRuang, rows) {
+  exportRuangSelect.style.display = hasRuang ? "" : "none";
+  if (!hasRuang) return;
+  const previous = exportRuangSelect.value;
+  const ruangs = Array.from(new Set(rows.map((r) => String(r.ruang ?? "").trim()).filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b, "id", { numeric: true })
+  );
+  exportRuangSelect.innerHTML =
+    `<option value="${RUANG_SEMUA}">Export: Semua Ruang (gabungan)</option>` +
+    `<option value="${RUANG_PER}">Export: Per Ruang (dipisah)</option>` +
+    ruangs.map((r) => `<option value="${escapeHtml(r)}">Export: ${escapeHtml(r)}</option>`).join("");
+  exportRuangSelect.value = [...exportRuangSelect.options].some((o) => o.value === previous) ? previous : RUANG_SEMUA;
 }
 
 filterTahunSelect.addEventListener("change", (e) => {
@@ -1875,6 +1894,15 @@ exportExcelBtn.addEventListener("click", async () => {
   if (error) return alert("Gagal mengambil data: " + error.message);
   const data = filterByKibTahun(schema, allData);
 
+  if (schema.key === "E") {
+    try {
+      await exportKibExcel(schema, data || [], { ruangChoice: exportRuangSelect.value, tahun: kibFilterTahun });
+    } catch (err) {
+      alert("Gagal membuat Excel: " + err.message);
+    }
+    return;
+  }
+
   const headers = schema.fields.map((f) => f.label);
   const rows = (data || []).map((row, idx) => {
     // Kolom "No" (No urut) otomatis ditambahkan sebagai kolom pertama.
@@ -1896,6 +1924,14 @@ exportPdfBtn.addEventListener("click", async () => {
   const { data: allData, error } = await fetchAllRows(() => supabase.from(schema.table).select("*").order("id"));
   if (error) return alert("Gagal mengambil data: " + error.message);
   const data = filterByKibTahun(schema, allData);
+  if (schema.key === "E") {
+    try {
+      exportKibPdf(schema, data || [], { ruangChoice: exportRuangSelect.value, tahun: kibFilterTahun });
+    } catch (err) {
+      alert("Gagal membuat PDF: " + err.message);
+    }
+    return;
+  }
   exportTablePdf(schema, data || []);
 });
 

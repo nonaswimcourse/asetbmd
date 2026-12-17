@@ -1,7 +1,7 @@
 // Definisi kolom untuk tiap Kartu Inventaris Barang (KIB A - E)
 
 export const KONDISI_OPTIONS = ["Baik", "Rusak Ringan", "Rusak Berat"];
-export const ASAL_USUL_OPTIONS = ["Pembelian", "Bantuan", "Hibah", "Rampasan", "Sitaan", "Lain-lain"];
+export const ASAL_USUL_OPTIONS = ["Pembelian", "BOS Reguler", "Bantuan", "Hibah", "Rampasan", "Sitaan", "Lain-lain"];
 export const INTRA_EKSTRA_OPTIONS = ["Intra", "Ekstra"];
 export const JENIS_KOLEKSI_E_OPTIONS = [
   "Buku / Perpustakaan",
