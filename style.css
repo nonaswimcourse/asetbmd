@@ -671,3 +671,13 @@ button:disabled { opacity: .58; cursor: not-allowed !important; }
 .pindai-baris { display:flex; flex-wrap:wrap; gap:.5rem; }
 .pindai-baris input { flex:1; min-width:200px; }
 #pindaiKamera { max-width:360px; }
+
+/* ===== Pegawai ===== */
+.pegawai-badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 6px; color: #fff; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.pegawai-aksi { position: relative; text-align: center; }
+.pegawai-menu {
+  position: absolute; right: 0.6rem; top: 2.2rem; z-index: 20; min-width: 130px; background: var(--surface);
+  border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: var(--shadow-lg); text-align: left; overflow: hidden;
+}
+.pegawai-menu button { display: block; width: 100%; padding: 0.55rem 0.8rem; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.pegawai-menu button:hover { background: #f3f4f6; }
